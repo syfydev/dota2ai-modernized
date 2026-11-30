@@ -11,13 +11,15 @@ X.ItemsToBuy =
 	"item_soul_ring", --魂戒
 	"item_magic_wand", --大魔棒7.14
 	"item_power_treads", --假腿7.21
-	"item_ancient_janggo", --战鼓7.20
-	"item_lesser_crit",
+	"item_armlet", --臂章
+	"item_blink", --跳刀 (Blink Dragon Tail stun initiation)
 	"item_black_king_bar", --BKB
+	"item_ultimate_scepter", --蓝杖 (Black Dragon Form - magic resist & splash)
+	"item_aghanims_shard", --魔晶 (Fireball AoE)
 	"item_assault", --强袭
-	"item_blink",
-	"item_greater_crit",
+	"item_greater_crit", --大炮
 	"item_overwhelming_blink",
+	"item_ultimate_scepter_2",
 }
 
 return X

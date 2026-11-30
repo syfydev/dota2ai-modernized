@@ -12,11 +12,13 @@ X.ItemsToBuy =
 	"item_boots",
 	"item_bracer",
 	"item_magic_wand", --大魔棒7.14
+	"item_urn_of_shadows",
 	"item_spirit_vessel", --大骨灰7.07
 	"item_glimmer_cape",
 	"item_blink", --跳刀
+	"item_aghanims_shard", --魔晶
 	"item_cyclone", --风杖
-	"item_ultimate_scepter", --蓝杖
+	"item_ultimate_scepter", --蓝杖 (Enchant Remnant)
 	"item_wind_waker",
 	"item_ultimate_scepter_2",
 	"item_sheepstick",

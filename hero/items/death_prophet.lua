@@ -14,13 +14,14 @@ X.ItemsToBuy =
 	"item_magic_wand",
 	"item_phase_boots",
 	"item_cyclone", --风杖
-	"item_ultimate_scepter",
+	"item_ultimate_scepter", --蓝杖 (Exorcism ghosts on ability hits)
+	"item_aghanims_shard", --魔晶 (Spirit Siphon fear & charges)
 	"item_shivas_guard", --希瓦
 	"item_black_king_bar", --bkb
 	"item_octarine_core", --玲珑心
 	"item_ultimate_scepter_2",
 	"item_heart", --龙心7.20
-	"item_wind_waker"
+	"item_wind_waker",
 }
 
 return X

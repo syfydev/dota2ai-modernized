@@ -10,19 +10,18 @@ X.ItemsToBuy =
 	"item_branches",
 	"item_branches",
 	"item_branches",
-	-- "item_wind_lace",
 	"item_boots",
 	"item_magic_wand", --大魔棒7.14
 	"item_arcane_boots",
+	"item_urn_of_shadows",
 	"item_spirit_vessel", --大骨灰
 	"item_mekansm", --梅肯
-	"item_aghanims_shard",
-	"item_ultimate_scepter", 
-	-- "item_ghost",
+	"item_holy_locket", --圣洁头饰 (Shadow Wave heal amp)
+	"item_aghanims_shard", --魔晶 (Poison Touch hex)
+	"item_ultimate_scepter", --蓝杖
 	"item_guardian_greaves", --卫士胫甲
-	-- "item_solar_crest", --大勋章7.20
 	"item_sheepstick", --羊刀
-	"item_ultimate_scepter_2"
+	"item_ultimate_scepter_2",
 }
 
 return X

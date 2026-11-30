@@ -7,18 +7,15 @@ local X = {}
 X.ItemsToBuy =
 {
 	"item_tango",
-	"item_tango",
+	"item_flask",
 	"item_enchanted_mango",
-	"item_enchanted_mango",
-	-- "item_flask",
-	-- "item_clarity",
+	"item_magic_wand",
 	"item_arcane_boots",
-	-- "item_bracer",
 	"item_glimmer_cape", --微光
 	"item_force_staff", --推推7.14
-	-- "item_aghanims_shard", 
+	"item_aghanims_shard", --魔晶 (Crystal Clone slide & frost)
 	"item_black_king_bar", --bkb
-	"item_ultimate_scepter", --蓝杖
+	"item_ultimate_scepter", --蓝杖 (Freezing Field frostbite)
 	"item_ultimate_scepter_2",
 	"item_sheepstick", --羊刀
 }

@@ -9,15 +9,16 @@ X.ItemsToBuy =
 	"item_tango",
 	"item_quelling_blade", --补刀斧
 	"item_boots",
-	"item_magic_wand", --大魔棒7.14
-	"item_phase_boots",
+	"item_magic_wand", --大魔棒
 	"item_soul_ring",
-	"item_solar_crest", --大勋章7.20
+	"item_power_treads", --假腿
 	"item_orchid", --紫苑
 	"item_black_king_bar", --bkb
-	"item_hyperstone",
-	"item_recipe_bloodthorn", --血棘
+	"item_bloodthorn", --血棘 (7.31+ builds from orchid + mage slayer)
+	"item_aghanims_shard", --魔晶 (Silken Bola upgrade)
+	"item_ultimate_scepter", --蓝杖 (Spin Web bonus count/speed & Spinner Snare)
 	"item_assault", --强袭
+	"item_ultimate_scepter_2",
 }
 
 return X
