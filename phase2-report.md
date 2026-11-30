@@ -1,7 +1,7 @@
 # Phase 2 Report — Dota 2 7.42 Item Build Modernization
 
 > [!NOTE]
-> **Status:** Batch 1 (`b73a3fe`), Batch 2 (`de9e212`), Batch 3 (`afd429f`, `f36aeb0`, `3d32d1c`), and Batch 4 (`dcf32ca`) have been committed and pushed to GitHub.
+> **Status:** Batch 1 (`b73a3fe`), Batch 2 (`de9e212`), Batch 3 (`afd429f`, `f36aeb0`, `3d32d1c`), and Batch 4 (`dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`) have been committed and pushed to GitHub.
 > **Current Progress:** 62 / 127 heroes modernized and verified.
 > **Branch:** `modernize-7.42` | **Pristine Branch:** `pristine-7.34e` (strictly untouched at `688fe74`).
 
@@ -233,8 +233,8 @@ All builds use verified item names from 7.42. New items introduced since 7.34e a
 
 ---
 
-## 8. Phase 2 Batch 4 Completed & Technical Corrections (Commits `dcf32ca` & `41f5bf7`)
-- **Checkpoint Tags:** `checkpoint-pre-batch4` & `checkpoint-pre-batch4-corrections`
+## 8. Phase 2 Batch 4 Completed & Technical Corrections (Commits `dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`)
+- **Checkpoint Tags:** `checkpoint-pre-batch4`, `checkpoint-pre-batch4-corrections`, `checkpoint-pre-batch4-audit2`, `checkpoint-pre-batch4-audit3`
 - **Technical Corrections & In-Depth Ability Upgrade Audit (7.42):**
   1. **Broodmother:**
      - **Aghanim's Shard:** Insatiable Hunger increases bonus damage by 4% every second while active.

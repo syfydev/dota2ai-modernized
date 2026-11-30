@@ -15,7 +15,7 @@ X.ItemsToBuy =
 	"item_force_staff", --推推7.14
 	"item_aghanims_shard", --魔晶 (Crystal Clone slide & frost)
 	"item_black_king_bar", --bkb
-	"item_ultimate_scepter", --蓝杖 (Freezing Field allows move/attack/cast at -75% MS, +20% explosions, Frostbite)
+	"item_ultimate_scepter", --蓝杖 (Freezing Field allows move/attack/cast at -75% MS, +20% explosions, Frostbite, grants Stop Freezing Field)
 	"item_ultimate_scepter_2",
 	"item_sheepstick", --羊刀
 }
