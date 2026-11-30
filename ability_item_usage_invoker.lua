@@ -241,13 +241,19 @@ local function CanInvokeSpell(spellName)
 	return true
 end
 
+-- Status codes for orb verification
+local ORB_STATUS_MATCH = 1        -- Full modifier visibility, exact recipe match
+local ORB_STATUS_MISMATCH = 2     -- Full modifier visibility, active counts do NOT match recipe
+local ORB_STATUS_PARTIAL = 3      -- Partial modifier visibility (< 3 instances found)
+local ORB_STATUS_UNAVAILABLE = 4  -- No modifier instances exposed (engine limitation)
+
 -- Checks whether current active orb instances match the required recipe.
 -- Returns:
---   isMatch (boolean): whether active orbs match the recipe
---   isVerified (boolean): whether the engine modifier API exposed orb instances
+--   statusCode: ORB_STATUS_MATCH, ORB_STATUS_MISMATCH, ORB_STATUS_PARTIAL, or ORB_STATUS_UNAVAILABLE
+--   actQ, actW, actE: observed modifier instance counts
 local function VerifyActiveOrbsMatchRecipe(spellName)
 	local recipe = SPELL_RECIPES[spellName]
-	if not recipe then return true, false end
+	if not recipe then return ORB_STATUS_MATCH, 0, 0, 0 end
 
 	local reqQ, reqW, reqE = 0, 0, 0
 	for _, code in ipairs(recipe) do
@@ -258,33 +264,38 @@ local function VerifyActiveOrbsMatchRecipe(spellName)
 
 	local actQ, actW, actE = 0, 0, 0
 	local numMods = npcBot:NumModifiers()
-	local foundOrbModifier = false
 
 	for i = 0, numMods - 1 do
 		local mName = npcBot:GetModifierName(i)
 		if mName == "modifier_invoker_quas_instance" then
 			actQ = actQ + 1
-			foundOrbModifier = true
 		elseif mName == "modifier_invoker_wex_instance" then
 			actW = actW + 1
-			foundOrbModifier = true
 		elseif mName == "modifier_invoker_exort_instance" then
 			actE = actE + 1
-			foundOrbModifier = true
 		end
 	end
 
-	-- If the engine exposes modifier_invoker_*_instance via NumModifiers(),
-	-- perform strict verification of counts:
-	if foundOrbModifier then
-		local matches = (actQ == reqQ and actW == reqW and actE == reqE)
-		return matches, true
+	local totalFound = actQ + actW + actE
+
+	-- Case 1: Exactly 3 orb instances found (Full visibility in Source 2)
+	if totalFound == 3 then
+		if actQ == reqQ and actW == reqW and actE == reqE then
+			return ORB_STATUS_MATCH, actQ, actW, actE
+		else
+			return ORB_STATUS_MISMATCH, actQ, actW, actE
+		end
 	end
 
-	-- Limitation: In certain Source 2 bot API builds, internal orb instances
-	-- are treated as intrinsic attributes and not enumerated in NumModifiers().
-	-- In that case, we fall back to frame-delay staging without claiming verified registration.
-	return true, false
+	-- Case 2: Partial visibility (1 or 2 instances found)
+	-- Treated conservatively: cannot confirm all 3 orbs
+	if totalFound > 0 and totalFound < 3 then
+		return ORB_STATUS_PARTIAL, actQ, actW, actE
+	end
+
+	-- Case 3: No orb modifier instances found (0 found)
+	-- Engine limitation: modifiers are internal/hidden in this build
+	return ORB_STATUS_UNAVAILABLE, 0, 0, 0
 end
 
 -- Initiates staged multi-frame invocation:
@@ -744,20 +755,44 @@ function AbilityUsageThink()
 	-- Stage 2 (Frame N+1): Orbs verified/registered; Invoke triggered via Action_UseAbility(hInvoke).
 	-- Stage 3 (Frame N+2+): Arrival in Slot 3/4 polled and verified before enabling spell casting.
 	if nInvocationStage == INVOCATION_STAGE_ORBS_CAST then
-		-- Verify active orb registration if engine modifier query is supported
-		local orbsMatch, isVerified = VerifyActiveOrbsMatchRecipe(sTargetSpell)
-		if isVerified and not orbsMatch then
+		-- Verify active orb registration against engine modifiers
+		local orbStatus, actQ, actW, actE = VerifyActiveOrbsMatchRecipe(sTargetSpell)
+
+		if orbStatus == ORB_STATUS_MISMATCH then
+			-- Full visibility confirmed active orbs do NOT match target recipe!
 			if (DotaTime() - fStageStartTime <= 0.3) then
-				return -- Yield to allow orb registration to finish completing
+				return -- Yield to allow engine to finish applying immediate orb actions
+			else
+				-- Persistent mismatch beyond timeout:
+				-- STRICT SAFETY: Do NOT invoke! Abort cleanly to prevent wrong spell creation.
+				nInvocationStage = INVOCATION_STAGE_IDLE
+				sTargetSpell = nil
+				return
 			end
+		elseif orbStatus == ORB_STATUS_PARTIAL then
+			-- Partial modifier visibility (< 3 instances found): conservative safety handling
+			if (DotaTime() - fStageStartTime <= 0.3) then
+				return -- Yield in case remaining modifier instances are in-flight
+			else
+				-- Timeout: cannot confirm full recipe; abort cleanly
+				nInvocationStage = INVOCATION_STAGE_IDLE
+				sTargetSpell = nil
+				return
+			end
+		elseif orbStatus == ORB_STATUS_MATCH then
+			-- Exact match verified (actQ == reqQ and actW == reqW and actE == reqE); proceed to Invoke
+		elseif orbStatus == ORB_STATUS_UNAVAILABLE then
+			-- Engine does not enumerate orb modifiers in NumModifiers(); proceed with documented frame-delay fallback
 		end
 
+		-- Execute Invoke only for verified match or documented unverified fallback
 		if hInvoke and hInvoke:IsFullyCastable() and npcBot:GetMana() >= hInvoke:GetManaCost() then
 			npcBot:Action_UseAbility(hInvoke)
 			nInvocationStage = INVOCATION_STAGE_INVOKE_CAST
 			fStageStartTime = DotaTime()
 			return -- Yield this frame so the engine registers the Invoke command cleanly
 		else
+			-- Mana depleted or Invoke unavailable; cleanly reset state
 			nInvocationStage = INVOCATION_STAGE_IDLE
 			sTargetSpell = nil
 			return
