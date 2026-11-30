@@ -47,10 +47,15 @@ local SPELL_RECIPES = {
 	["invoker_deafening_blast"] = { "Q", "W", "E" },
 }
 
--- Invocation state tracking
-local sPendingInvokedSpell = nil
-local fLastInvokeTime = 0
-local lastOrbSwitchTime = 0
+-- Invocation State Machine Stages
+local INVOCATION_STAGE_IDLE = 0
+local INVOCATION_STAGE_ORBS_CAST = 1
+local INVOCATION_STAGE_INVOKE_CAST = 2
+
+local nInvocationStage = INVOCATION_STAGE_IDLE
+local sTargetSpell = nil
+local fStageStartTime = 0.0
+local lastOrbSwitchTime = 0.0
 
 -- ============================================================================
 -- Explicit 7.42 Talent Selection
@@ -236,14 +241,21 @@ local function CanInvokeSpell(spellName)
 	return true
 end
 
--- Issues instant orb orders followed by Invoke, recording pending state
+-- Initiates staged multi-frame invocation:
+-- Frame N (Stage 1): Issues 3 orb commands via ActionImmediate_UseAbility, sets stage to INVOCATION_STAGE_ORBS_CAST.
+-- Frame N+1 (Stage 2): In AbilityUsageThink, triggers Action_UseAbility(hInvoke), sets stage to INVOCATION_STAGE_INVOKE_CAST.
+-- Frame N+2+ (Stage 3): In AbilityUsageThink, confirms arrival of spell in Slot 3/4 via GetAbilityInSlot, then clears state to IDLE.
 local function ActionInvokeSpell(spellName)
+	if nInvocationStage ~= INVOCATION_STAGE_IDLE then
+		return false -- An invocation sequence is already actively progressing across frames
+	end
+
 	local recipe = SPELL_RECIPES[spellName]
 	if not recipe or not hInvoke or not hInvoke:IsFullyCastable() then
 		return false
 	end
 
-	-- Set the 3 required orbs
+	-- Stage 1: Issue orb commands on this frame
 	for _, code in ipairs(recipe) do
 		local hOrb = GetOrbHandle(code)
 		if hOrb then
@@ -251,16 +263,15 @@ local function ActionInvokeSpell(spellName)
 		end
 	end
 
-	-- Invoke the spell
-	npcBot:Action_UseAbility(hInvoke)
-	sPendingInvokedSpell = spellName
-	fLastInvokeTime = DotaTime()
+	sTargetSpell = spellName
+	nInvocationStage = INVOCATION_STAGE_ORBS_CAST
+	fStageStartTime = DotaTime()
 	return true
 end
 
--- Maintains passive orbs for stat bonuses (only when no spell action is pending)
+-- Maintains passive orbs for stat bonuses (only when completely idle and not invoking)
 local function MaintainPassiveOrbs(preferredCode)
-	if DotaTime() - lastOrbSwitchTime < 1.0 or sPendingInvokedSpell ~= nil then
+	if nInvocationStage ~= INVOCATION_STAGE_IDLE or DotaTime() - lastOrbSwitchTime < 1.0 then
 		return
 	end
 	local hOrb = GetOrbHandle(preferredCode)
@@ -503,7 +514,9 @@ local function ConsiderEMP(ability)
 	return BOT_ACTION_DESIRE_NONE, nil
 end
 
--- 6. Sun Strike (Global killshot or stunned enemy)
+-- 6. Sun Strike (Global strike on stationary, disabled, or low-HP enemies)
+-- Note: Sun Strike requires 1.70 seconds from cast to impact. The AI evaluates stationary
+-- movement, stuns, roots, and channeling, but does not guarantee the target remains in the impact area.
 local function ConsiderSunStrike(ability)
 	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE, nil
@@ -515,24 +528,51 @@ local function ConsiderSunStrike(ability)
 		damage = (exortLvl * 62.5) + 100
 	end
 
-	-- Global sniper shot on stationary or disabled low-HP enemy
-	for _, id in ipairs(GetTeamPlayers(GetOpposingTeam())) do
-		if IsHeroAlive(id) then
-			local lastSeen = GetHeroLastSeenInfo(id)
-			if lastSeen and lastSeen[1] and lastSeen[1].time_since_seen < 0.25 then
-				local loc = lastSeen[1].location
-				local hp = lastSeen[1].health
-				-- Verify enemy is truly stationary, stunned, or dead to rights
-				if hp > 0 and hp <= damage * 0.85 then
-					return BOT_ACTION_DESIRE_VERYHIGH, loc
+	-- Priority 1: Map-wide visible enemies that are stunned, rooted, channeling, or stationary
+	-- Uses GetUnitList(UNIT_LIST_ENEMY_HEROES) to inspect live unit state across allied vision
+	local visibleEnemies = GetUnitList(UNIT_LIST_ENEMY_HEROES)
+	if visibleEnemies ~= nil then
+		for _, enemy in ipairs(visibleEnemies) do
+			if enemy ~= nil and enemy:IsAlive() and not enemy:IsInvulnerable() and utility.NCanCast(enemy) then
+				local isStationaryOrDisabled = enemy:IsStunned() or enemy:IsRooted() or enemy:IsChanneling() or (enemy:GetCurrentMovementSpeed() <= 50)
+				local hp = enemy:GetHealth()
+
+				-- If disabled or stationary, evaluate killshot or channeling interrupt
+				if isStationaryOrDisabled then
+					if hp <= damage or enemy:IsChanneling() then
+						return BOT_ACTION_DESIRE_VERYHIGH, enemy:GetLocation()
+					elseif hp <= damage * 1.4 then
+						return BOT_ACTION_DESIRE_HIGH, enemy:GetLocation()
+					end
+				end
+
+				-- If very low HP and enemy is moving very slowly (< 120 ms) with recent vision
+				if hp > 0 and hp <= damage * 0.75 and enemy:GetTimeSinceSeen() < 0.20 then
+					if enemy:GetCurrentMovementSpeed() <= 120 then
+						return BOT_ACTION_DESIRE_HIGH, enemy:GetLocation()
+					end
 				end
 			end
 		end
 	end
 
-	-- Local teamfight: cast on stunned or rooted enemy within sight
-	local enemies = npcBot:GetNearbyHeroes(1200, true, BOT_MODE_NONE)
-	for _, enemy in ipairs(enemies) do
+	-- Priority 2: Fallback to player last-seen info for stationary/low-HP targets
+	for _, id in ipairs(GetTeamPlayers(GetOpposingTeam())) do
+		if IsHeroAlive(id) then
+			local lastSeen = GetHeroLastSeenInfo(id)
+			if lastSeen and lastSeen[1] and lastSeen[1].time_since_seen < 0.20 then
+				local loc = lastSeen[1].location
+				local hp = lastSeen[1].health
+				if hp > 0 and hp <= damage * 0.65 then
+					return BOT_ACTION_DESIRE_MODERATE + 0.1, loc
+				end
+			end
+		end
+	end
+
+	-- Priority 3: Local teamfight stun/root support within immediate radius
+	local nearbyEnemies = npcBot:GetNearbyHeroes(1200, true, BOT_MODE_NONE)
+	for _, enemy in ipairs(nearbyEnemies) do
 		if (enemy:IsStunned() or enemy:IsRooted()) and utility.NCanCast(enemy) then
 			return BOT_ACTION_DESIRE_MODERATE, enemy:GetLocation()
 		end
@@ -653,13 +693,33 @@ function AbilityUsageThink()
 		return
 	end
 
-	-- Confirm whether a previously invoked spell has arrived in slot 3 or 4
-	if sPendingInvokedSpell ~= nil then
-		local isNowInvoked = IsSpellCurrentlyInvoked(sPendingInvokedSpell)
-		if isNowInvoked or (DotaTime() - fLastInvokeTime > 0.6) then
-			sPendingInvokedSpell = nil -- Invocation confirmed or timed out
+	-- Genuinely Staged Multi-Frame Invocation State Machine:
+	-- Stage 1 (Frame N): Orbs set via ActionImmediate_UseAbility (initiated in ActionInvokeSpell).
+	-- Stage 2 (Frame N+1): Orbs registered; Invoke triggered via Action_UseAbility(hInvoke).
+	-- Stage 3 (Frame N+2+): Arrival in Slot 3/4 polled and verified before enabling spell casting.
+	if nInvocationStage == INVOCATION_STAGE_ORBS_CAST then
+		if hInvoke and hInvoke:IsFullyCastable() and npcBot:GetMana() >= hInvoke:GetManaCost() then
+			npcBot:Action_UseAbility(hInvoke)
+			nInvocationStage = INVOCATION_STAGE_INVOKE_CAST
+			fStageStartTime = DotaTime()
+			return -- Yield this frame so the engine registers the Invoke command cleanly
 		else
-			-- Awaiting arrival of invoked spell; do not issue conflicting actions this tick
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+			return
+		end
+	elseif nInvocationStage == INVOCATION_STAGE_INVOKE_CAST then
+		local isNowInvoked = IsSpellCurrentlyInvoked(sTargetSpell)
+		if isNowInvoked then
+			-- Spell arrival in Slot 3 or Slot 4 confirmed!
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+		elseif (DotaTime() - fStageStartTime > 0.6) then
+			-- Timed out awaiting arrival
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+		else
+			-- Awaiting arrival of invoked spell; yield this frame to prevent conflicting actions
 			return
 		end
 	end
