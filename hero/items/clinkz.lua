@@ -14,7 +14,7 @@ X.ItemsToBuy =
 	"item_maelstrom",
 	"item_gungir", --捆天绳 (Gleipnir - confirmed internal identifier)
 	"item_dragon_lance",
-	"item_aghanims_shard", --魔晶 (Tar Bomb skeleton archer)
+	"item_aghanims_shard", --魔晶 (Burning Barrage)
 	"item_hurricane_pike", --大推推
 	"item_black_king_bar", --bkb
 	"item_greater_crit", --大炮
