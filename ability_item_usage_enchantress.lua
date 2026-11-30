@@ -1,10 +1,15 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Enchantress
 ----------------------------------------------------------------------------
---------------------------------------
--- General Initialization
---------------------------------------
+-- Ability mapping:
+-- Abilities[1] = enchantress_impetus
+-- Abilities[2] = enchantress_enchant
+-- Abilities[3] = enchantress_natures_attendants
+-- Abilities[4] = enchantress_untouchable (Passive)
+-- (enchantress_little_friends & rabblerouser are non-trainable innates)
+-- (enchantress_bunny_hop is facet-injected sub-ability)
+----------------------------------------------------------------------------
 local utility = require(GetScriptDirectory() .. "/utility")
 local ability_item_usage_generic = require(GetScriptDirectory() .. "/ability_item_usage_generic")
 local AbilityExtensions = require(GetScriptDirectory() .. "/util/AbilityAbstraction")
@@ -30,19 +35,19 @@ local AbilityToLevelUp =
 	Abilities[1],
 	Abilities[2],
 	Abilities[1],
-	Abilities[6],
+	Abilities[4],
 	Abilities[1],
 	Abilities[3],
 	Abilities[3],
 	"talent",
 	Abilities[3],
 	Abilities[2],
-	Abilities[6],
+	Abilities[4],
 	Abilities[2],
 	"talent",
 	Abilities[2],
 	"nil",
-	Abilities[6],
+	Abilities[4],
 	"nil",
 	"talent",
 	"nil",
@@ -348,10 +353,13 @@ Consider[1] = function()
 end
 Consider[1] = AbilityExtensions:ToggleFunctionToAutoCast(npcBot, AbilitiesReal[1], Consider[1])
 
+-- AbilitiesReal[4] is enchantress_untouchable (passive), so Consider[4] returns NONE
 Consider[4] = function()
-	local abilityNumber = 4
-	local ability = AbilitiesReal[abilityNumber]
-	if not ability:IsFullyCastable() then
+	return BOT_ACTION_DESIRE_NONE
+end
+
+local function ConsiderBunnyHop(ability)
+	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE
 	end
 
@@ -380,9 +388,6 @@ Consider[4] = function()
 		end
 	end
 	local enemies = AbilityExtensions:GetNearbyNonIllusionHeroes(npcBot, npcBot:GetAttackRange() + 150, true, BOT_MODE_NONE)
-	if AbilityExtensions:Contains(enemies, npcBot:GetAttackTarget()) then
-
-	end
 	enemies = AbilityExtensions:SortByMinFirst(enemies, function(t) return GetUnitToUnitDistance(npcBot, t) end)
 	enemies = AbilityExtensions:Filter(enemies, function(t) return TrySproink(t) end)
 	if AbilityExtensions:Any(enemies, function(t) return npcBot:WasRecentlyDamagedByHero(t, 2) end) then
@@ -398,6 +403,16 @@ function AbilityUsageThink()
 	if (npcBot:IsUsingAbility() or npcBot:IsChanneling() or npcBot:IsSilenced())
 	then
 		return
+	end
+
+	-- Check facet-injected Bunny Hop
+	local hBunnyHop = npcBot:GetAbilityByName("enchantress_bunny_hop")
+	if hBunnyHop then
+		local hopDesire = ConsiderBunnyHop(hBunnyHop)
+		if hopDesire > BOT_ACTION_DESIRE_NONE then
+			npcBot:Action_UseAbility(hBunnyHop)
+			return
+		end
 	end
 
 	ComboMana = GetComboMana()

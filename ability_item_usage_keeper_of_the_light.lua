@@ -1,10 +1,15 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Keeper of the Light
 ----------------------------------------------------------------------------
---------------------------------------
--- General Initialization
---------------------------------------
+-- Ability mapping:
+-- Abilities[1] = keeper_of_the_light_illuminate
+-- Abilities[2] = keeper_of_the_light_blinding_light
+-- Abilities[3] = keeper_of_the_light_chakra_magic
+-- Abilities[4] = keeper_of_the_light_spirit_form (Ultimate)
+-- (keeper_of_the_light_will_o_wisp & bright_speed are non-trainable innates)
+-- (keeper_of_the_light_radiant_bind & recall are facet-dependent abilities)
+----------------------------------------------------------------------------
 local utility = require(GetScriptDirectory() .. "/utility")
 local ability_item_usage_generic = require(GetScriptDirectory() .. "/ability_item_usage_generic")
 local AbilityExtensions = require(GetScriptDirectory() .. "/util/AbilityAbstraction")
@@ -21,22 +26,6 @@ local AbilitiesReal = {}
 
 ability_item_usage_generic.InitAbility(Abilities, AbilitiesReal, Talents)
 
--- utility.PrintAbilityName(Abilities)
-local abilityName = {
-	"keeper_of_the_light_illuminate",
-	"keeper_of_the_light_blinding_light",
-	"keeper_of_the_light_chakra_magic",
-	"keeper_of_the_light_radiant_bind",
-	"keeper_of_the_light_will_o_wisp",
-	"keeper_of_the_light_spirit_form",
-	"keeper_of_the_light_illuminate_end",
-	"keeper_of_the_light_spirit_form_illuminate",
-	"keeper_of_the_light_spirit_form_illuminate_end",
-	"keeper_of_the_light_recall",
-}
-local abilityIndex = utility.ReverseTable(abilityName)
-
-
 local AbilityToLevelUp =
 {
 	Abilities[1],
@@ -44,19 +33,19 @@ local AbilityToLevelUp =
 	Abilities[1],
 	Abilities[3],
 	Abilities[1],
-	Abilities[6], -- lvl 6
+	Abilities[4], -- lvl 6
 	Abilities[1],
 	Abilities[3],
 	Abilities[2],
 	"talent",
 	Abilities[3],
-	Abilities[6], -- lvl 12
+	Abilities[4], -- lvl 12
 	Abilities[2],
 	Abilities[2],
 	"talent",
 	Abilities[2],
 	"nil",
-	Abilities[6], -- lvl 18
+	Abilities[4], -- lvl 18
 	"nil",
 	"talent",
 	"nil",
@@ -243,15 +232,9 @@ Consider[1] = function()
 	return ConsiderIlluminate(1)
 end
 
--- keeper_of_the_light_radiant_bind
-Consider[4] = function()
-	local abilityNumber = 4
-	--------------------------------------
-	-- Generic Variable Setting
-	--------------------------------------
-	local ability = AbilitiesReal[abilityNumber];
-
-	if not ability:IsFullyCastable() then
+-- keeper_of_the_light_radiant_bind (facet-dependent sub-ability)
+local function ConsiderRadiantBind(ability)
+	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE
 	end
 
@@ -633,8 +616,8 @@ end
 
 -- copied from sven_strength_of_god
 -- keeper_of_the_light_spirit_form
-Consider[6] = function()
-	local abilityNumber = 6
+Consider[4] = function()
+	local abilityNumber = 4
 	--------------------------------------
 	-- Generic Variable Setting
 	--------------------------------------
@@ -695,6 +678,16 @@ function AbilityUsageThink()
 	if (npcBot:IsUsingAbility() or npcBot:IsChanneling() or npcBot:IsSilenced())
 	then
 		return
+	end
+
+	-- Check facet-dependent Radiant Bind
+	local hBind = npcBot:GetAbilityByName("keeper_of_the_light_radiant_bind")
+	if hBind then
+		local bindDesire, bindTarget = ConsiderRadiantBind(hBind)
+		if bindDesire > BOT_ACTION_DESIRE_NONE and bindTarget ~= nil then
+			npcBot:Action_UseAbilityOnEntity(hBind, bindTarget)
+			return
+		end
 	end
 
 	ComboMana = GetComboMana()

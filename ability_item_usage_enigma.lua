@@ -1,6 +1,13 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Enigma
+----------------------------------------------------------------------------
+-- Ability mapping:
+-- Abilities[1] = enigma_malefice
+-- Abilities[2] = enigma_demonic_conversion
+-- Abilities[3] = enigma_midnight_pulse
+-- (enigma_event_horizon is a non-trainable innate trait in slot 4, skipped by InitAbility)
+-- Abilities[4] = enigma_black_hole (Ultimate)
 ----------------------------------------------------------------------------
 --------------------------------------
 -- General Initialization

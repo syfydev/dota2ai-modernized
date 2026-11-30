@@ -1,5 +1,15 @@
 
--- v1.7 template by AaronSong321
+----------------------------------------------------------------------------
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Ember Spirit
+----------------------------------------------------------------------------
+-- Ability mapping (via fun1:InitAbility / AbilityNames):
+-- AbilityNames[1] = ember_spirit_searing_chains
+-- AbilityNames[2] = ember_spirit_sleight_of_fist
+-- AbilityNames[3] = ember_spirit_flame_guard
+-- (ember_spirit_immolation is a non-trainable innate passive aura)
+-- AbilityNames[5] = ember_spirit_fire_remnant (Ultimate)
+----------------------------------------------------------------------------
 
 local utility = require(GetScriptDirectory() .. "/utility")
 local ability_item_usage_generic = require(GetScriptDirectory() .. "/ability_item_usage_generic")

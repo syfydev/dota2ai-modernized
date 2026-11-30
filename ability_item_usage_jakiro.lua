@@ -1,6 +1,14 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Jakiro
+----------------------------------------------------------------------------
+-- Ability mapping:
+-- Abilities[1] = jakiro_dual_breath
+-- Abilities[2] = jakiro_ice_path
+-- Abilities[3] = jakiro_liquid_fire (or facet variant jakiro_liquid_ice)
+-- Abilities[4] = jakiro_liquid_ice (secondary slot)
+-- (jakiro_double_trouble is a non-trainable innate trait in slot 5, skipped by InitAbility)
+-- Abilities[5] = jakiro_macropyre (Ultimate)
 ----------------------------------------------------------------------------
 --------------------------------------
 -- General Initialization

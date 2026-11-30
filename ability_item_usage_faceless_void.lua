@@ -1,10 +1,14 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.1 NewStructure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Faceless Void
 ----------------------------------------------------------------------------
---------------------------------------
--- General Initialization
---------------------------------------
+-- Ability mapping:
+-- Abilities[1] = faceless_void_time_walk
+-- Abilities[2] = faceless_void_time_dilation
+-- Abilities[3] = faceless_void_time_lock (Passive)
+-- (faceless_void_distortion_field is a non-trainable innate passive)
+-- Abilities[4] = faceless_void_chronosphere (Ultimate)
+----------------------------------------------------------------------------
 local utility = require(GetScriptDirectory() .. "/utility")
 local ability_item_usage_generic = require(GetScriptDirectory() .. "/ability_item_usage_generic")
 local fun1 = require(GetScriptDirectory() .. "/util/AbilityAbstraction")
@@ -24,19 +28,19 @@ local AbilityToLevelUp = {
     Abilities[1],
     Abilities[2],
     Abilities[1],
-    Abilities[5],
+    Abilities[4],
     Abilities[1],
     Abilities[3],
     Abilities[3],
     "talent",
     Abilities[3],
-    Abilities[5],
+    Abilities[4],
     Abilities[2],
     Abilities[2],
     "talent",
     Abilities[2],
     "nil",
-    Abilities[5],
+    Abilities[4],
     "nil",
     "talent",
     "nil",
@@ -86,7 +90,6 @@ local CanCast = {
     utility.NCanCast,
     utility.NCanCast,
     utility.NCanCast,
-    utility.CanCastNoTarget,
     utility.UCanCast,
 }
 local enemyDisabled = utility.enemyDisabled
@@ -244,24 +247,20 @@ Consider[2] = function()
 end
 local timeWalkLocation
 local timeWalkTime
-Consider[4] = function()
-    local abilityNumber = 4
-    local ability = AbilitiesReal[abilityNumber]
-    if not ability:IsFullyCastable() or ability:IsHidden() then
-        return BOT_ACTION_DESIRE_NONE
+local function ConsiderTimeWalkReverse(hReverse)
+    if not hReverse or not hReverse:IsFullyCastable() or hReverse:IsHidden() then
+        return 0
     end
     if not timeWalkLocation or not timeWalkTime then
         return 0
     end
     if fun1:IsAttackingEnemies(npcBot) then
-        do
-            local target = fun1:GetTargetIfGood(npcBot)
-            if target then
-                local disHere = GetUnitToUnitDistanceSqr(target, npcBot)
-                local dis = GetUnitToLocationDistanceSqr(target, timeWalkLocation)
-                if dis - disHere >= 300000 then
-                    return BOT_ACTION_DESIRE_MODERATE
-                end
+        local target = fun1:GetTargetIfGood(npcBot)
+        if target then
+            local disHere = GetUnitToUnitDistanceSqr(target, npcBot)
+            local dis = GetUnitToLocationDistanceSqr(target, timeWalkLocation)
+            if dis - disHere >= 300000 then
+                return BOT_ACTION_DESIRE_MODERATE
             end
         end
     end
@@ -283,8 +282,8 @@ Consider[4] = function()
     end
     return 0
 end
-Consider[5] = function()
-    local abilityNumber = 5
+Consider[4] = function()
+    local abilityNumber = 4
 	--------------------------------------
 	-- Generic Variable Setting
 	--------------------------------------
@@ -364,6 +363,17 @@ function AbilityUsageThink()
     if npcBot:IsUsingAbility() or npcBot:IsChanneling() or npcBot:IsSilenced() then
         return
     end
+
+    -- Sub-ability Time Walk Reverse handling
+    local hReverse = npcBot:GetAbilityByName("faceless_void_time_walk_reverse")
+    if hReverse then
+        local reverseDesire = ConsiderTimeWalkReverse(hReverse)
+        if reverseDesire > 0 then
+            npcBot:Action_UseAbility(hReverse)
+            return
+        end
+    end
+
     ComboMana = GetComboMana()
     AttackRange = npcBot:GetAttackRange()
     ManaPercentage = npcBot:GetMana() / npcBot:GetMaxMana()

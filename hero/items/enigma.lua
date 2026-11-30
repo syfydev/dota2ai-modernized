@@ -1,6 +1,10 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.6b
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Enigma
+----------------------------------------------------------------------------
+-- 7.42 Ability Upgrades:
+-- Aghanim's Shard: Malefice stun duration increased by 0.35s and spawns an Eidolon per stun instance on enemy heroes.
+-- Aghanim's Scepter: Black Hole pulls enemies in a larger radius (adds non-interrupting pull in extended AoE) and deals additional % max HP pure damage per second.
 ----------------------------------------------------------------------------
 local X = {}
 
@@ -8,17 +12,15 @@ X.ItemsToBuy =
 {
 	"item_tango",
 	"item_clarity",
-	"item_magic_wand", --大魔棒7.14
-	"item_arcane_boots", --秘法鞋
-	"item_blink", --跳刀
-	"item_black_king_bar", --bkb
-	"item_guardian_greaves", --卫士胫甲
+	"item_magic_wand",
+	"item_arcane_boots",
+	"item_blink",
+	"item_black_king_bar",
+	"item_guardian_greaves",
 	"item_aghanims_shard",
-	"item_vitality_booster",
-	"item_energy_booster",
-	"item_aeon_disk", -- 永恒之盘
-	"item_ultimate_scepter", --蓝杖
-	"item_octarine_core", --玲珑心
+	"item_aeon_disk",
+	"item_ultimate_scepter",
+	"item_octarine_core",
 	"item_ultimate_scepter_2",
 	"item_refresher",
 	"item_arcane_blink",

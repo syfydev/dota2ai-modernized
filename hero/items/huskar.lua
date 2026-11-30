@@ -1,6 +1,10 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.6b
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Huskar
+----------------------------------------------------------------------------
+-- 7.42 Ability Upgrades:
+-- Aghanim's Shard: Berserker's Blood can be activated to consume HP, dispelling Huskar and healing based on HP cost and dispelled debuffs.
+-- Aghanim's Scepter: Life Break taunts the target to attack Huskar (forces target to attack him) and increases cast range.
 ----------------------------------------------------------------------------
 local X = {}
 
@@ -8,13 +12,12 @@ X.ItemsToBuy =
 {
 	"item_tango",
 	"item_bracer",
-	"item_magic_wand", --大魔棒7.14
-	"item_power_treads", --假腿7.21
-	"item_armlet", --臂章
-	"item_heavens_halberd", --天堂
-	-- "item_hurricane_pike", --大推推7.20
-	"item_ultimate_scepter", --蓝杖
-	"item_satanic", --撒旦7.07
+	"item_magic_wand",
+	"item_power_treads",
+	"item_armlet",
+	"item_heavens_halberd",
+	"item_ultimate_scepter",
+	"item_satanic",
 	"item_aghanims_shard",
 	"item_heart",
 	"item_ultimate_scepter_2",

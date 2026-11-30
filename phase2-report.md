@@ -1,8 +1,8 @@
 # Phase 2 Report — Dota 2 7.42 Item Build Modernization
 
 > [!NOTE]
-> **Status:** Batch 1 (`b73a3fe`), Batch 2 (`de9e212`), Batch 3 (`afd429f`, `f36aeb0`, `3d32d1c`), and Batch 4 (`dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`, `99612c2`) have been committed and pushed to GitHub.
-> **Current Progress:** 62 / 127 heroes modernized and verified.
+> **Status:** Batch 1 (`b73a3fe`), Batch 2 (`de9e212`), Batch 3 (`afd429f`, `f36aeb0`, `3d32d1c`), Batch 4 (`dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`, `99612c2`, `68ae017`), and Batch 5 have been implemented and verified.
+> **Current Progress:** 72 / 127 heroes modernized and verified.
 > **Branch:** `modernize-7.42` | **Pristine Branch:** `pristine-7.34e` (strictly untouched at `688fe74`).
 
 ---
@@ -314,9 +314,9 @@ All builds use verified item names from 7.42. New items introduced since 7.34e a
 
 ---
 
-## 10. Progress & Next Scope (Batch 5 - Readiness)
-- **Total Heroes Modernized:** 62 / 127 (48.8% complete)
-- **Proposed Batch 5 Scope (Next 10 Genuinely Unprocessed Heroes in Alphabetical Order):**
+## 10. Progress & Next Scope (Batch 5 - Complete)
+- **Total Heroes Modernized:** 72 / 127 (56.7% complete)
+- **Batch 5 Completed Heroes (10 Heroes):**
   1. `elder_titan`
   2. `ember_spirit`
   3. `enchantress`
@@ -327,4 +327,5 @@ All builds use verified item names from 7.42. New items introduced since 7.34e a
   8. `invoker`
   9. `jakiro`
   10. `keeper_of_the_light`
+- **Batch 5 Deliverables:** See `batch5-final-report.md` for comprehensive implementation details, critical bug fixes (C1–C5), and static validation results.
 

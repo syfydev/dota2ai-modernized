@@ -1,10 +1,15 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: Archer Wayne		Email:archerwayne1216@gmail.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Hoodwink
 ----------------------------------------------------------------------------
---------------------------------------
--- General Initialization
---------------------------------------
+-- Ability mapping:
+-- Abilities[1] = hoodwink_acorn_shot
+-- Abilities[2] = hoodwink_bushwhack
+-- Abilities[3] = hoodwink_scurry
+-- Abilities[4] = hoodwink_sharpshooter (Ultimate)
+-- (hoodwink_hunters_boomerang & mistwoods_wayfarer are non-trainable innates)
+-- (hoodwink_decoy is facet-injected sub-ability)
+----------------------------------------------------------------------------
 local utility = require(GetScriptDirectory() .. "/utility")
 local ability_item_usage_generic = require(GetScriptDirectory() .. "/ability_item_usage_generic")
 local AbilityExtensions = require(GetScriptDirectory() .. "/util/AbilityAbstraction")
@@ -29,19 +34,19 @@ local AbilityToLevelUp =
 	Abilities[1], --3
 	Abilities[3], --4
 	Abilities[1], --5
-	Abilities[6], --6
+	Abilities[4], --6
 	Abilities[1], --7
 	Abilities[2], --8
 	Abilities[2], --9
 	Abilities[2], --10
 	"talent", --11
-	Abilities[6], --12
+	Abilities[4], --12
 	Abilities[3], --13
 	Abilities[3], --14
 	"talent", --15
 	Abilities[3], --16
 	"nil", --17
-	Abilities[6], --18
+	Abilities[4], --18
 	"nil", --19
 	"talent", --20
 	"nil", --21
@@ -444,8 +449,8 @@ Consider[3] = function()
 	return BOT_ACTION_DESIRE_NONE, 0;
 end
 
-Consider[6] = function()
-	local abilityNumber = 6
+Consider[4] = function()
+	local abilityNumber = 4
 	--------------------------------------
 	-- Generic Variable Setting
 	--------------------------------------

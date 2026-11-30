@@ -1,6 +1,10 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.6b
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Invoker
+----------------------------------------------------------------------------
+-- 7.42 Ability Upgrades:
+-- Aghanim's Shard: EMP pulls enemies towards center and deals bonus damage per mana burned; Sun Strike spawns a Forge Spirit on hero hit; Ghost Walk deals Ice Wall DPS.
+-- Aghanim's Scepter: Upgrades spells (Sun Strike gains Cataclysm, Ice Wall upgrades to Ice Floe, Tornado adds twisters) and grants +1 max level to Quas, Wex, and Exort.
 ----------------------------------------------------------------------------
 local X = {}
 
@@ -13,6 +17,7 @@ X.ItemsToBuy =
 	"item_travel_boots",
 	"item_ultimate_scepter",
 	"item_black_king_bar",
+	"item_aghanims_shard",
 	"item_sphere",
 	"item_cyclone",
 	"item_ultimate_scepter_2",

@@ -1,21 +1,25 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.6b
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Jakiro
+----------------------------------------------------------------------------
+-- 7.42 Ability Upgrades:
+-- Aghanim's Shard: Liquid Fire and Liquid Frost have no mana cost and no longer share a cooldown.
+-- Aghanim's Scepter: Macropyre has increased duration, deals Pure damage, and ice walls along edges slow enemies.
 ----------------------------------------------------------------------------
 local X = {}
 
 X.ItemsToBuy =
 {
 	"item_tango",
-	-- "item_tango",
 	"item_clarity",
 	"item_magic_stick",
-	"item_arcane_boots", --秘法鞋
-	"item_force_staff", --推推7.14
+	"item_arcane_boots",
+	"item_force_staff",
 	"item_ghost",
-	"item_rod_of_atos", --阿托斯7.20
-	"item_cyclone", --风杖
-	"item_ultimate_scepter", --蓝杖
+	"item_rod_of_atos",
+	"item_cyclone",
+	"item_ultimate_scepter",
+	"item_aghanims_shard",
 	"item_mekansm",
 	"item_guardian_greaves",
 	"item_dragon_lance",

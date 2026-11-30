@@ -1,10 +1,14 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Elder Titan
 ----------------------------------------------------------------------------
---------------------------------------
--- General Initialization
---------------------------------------
+-- Ability mapping:
+-- Abilities[1] = elder_titan_echo_stomp
+-- Abilities[2] = elder_titan_ancestral_spirit
+-- Abilities[3] = elder_titan_natural_order
+-- (elder_titan_move_spirit is a sub-ability; elder_titan_momentum is a non-trainable innate)
+-- Abilities[4] = elder_titan_earth_splitter (Ultimate)
+----------------------------------------------------------------------------
 if GetBot():IsInvulnerable() or not GetBot():IsHero() or not string.find(GetBot():GetUnitName(), "hero") or
 	GetBot():IsIllusion() then
 	return;
@@ -33,19 +37,19 @@ local AbilityToLevelUp =
 	Abilities[2],
 	Abilities[3],
 	Abilities[2],
-	Abilities[5],
+	Abilities[4],
 	Abilities[2],
 	Abilities[1],
 	Abilities[1],
 	"talent",
 	Abilities[1],
-	Abilities[5],
+	Abilities[4],
 	Abilities[3],
 	Abilities[3],
 	"talent",
 	Abilities[3],
 	"nil",
-	Abilities[5],
+	Abilities[4],
 	"nil",
 	"talent",
 	"nil",
@@ -344,9 +348,9 @@ Consider[2] = function()
 
 end
 
-Consider[5] = function()
+Consider[4] = function()
 
-	local abilityNumber = 5
+	local abilityNumber = 4
 	--------------------------------------
 	-- Generic Variable Setting
 	--------------------------------------

@@ -1,6 +1,13 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.3 New Structure
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Huskar
+----------------------------------------------------------------------------
+-- Ability mapping:
+-- Abilities[1] = huskar_inner_fire
+-- Abilities[2] = huskar_burning_spear
+-- Abilities[3] = huskar_berserkers_blood
+-- (huskar_blood_magic is a non-trainable innate trait in slot 4, skipped by InitAbility)
+-- Abilities[4] = huskar_life_break (Ultimate)
 ----------------------------------------------------------------------------
 --------------------------------------
 -- General Initialization

@@ -1,6 +1,10 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI v1.6b
---	Author: adamqqq		Email:adamqqq@163.com
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Hero: Faceless Void
+----------------------------------------------------------------------------
+-- 7.42 Ability Upgrades:
+-- Aghanim's Shard: Time Dilation increases slow and grants attack/movement speed stacks per affected enemy.
+-- Aghanim's Scepter: Time Walk applies Time Lock to all units at the landing destination.
 ----------------------------------------------------------------------------
 local X = {}
 
@@ -13,16 +17,15 @@ X.ItemsToBuy =
 	"item_circlet",
 	"item_wraith_band",
 	"item_wraith_band",
-	"item_power_treads", --假腿7.21
-	"item_magic_wand", --大魔棒7.14
-	-- "item_orb_of_corrosion",
+	"item_power_treads",
+	"item_magic_wand",
 	"item_maelstrom",
-	"item_manta", --分身
-	"item_black_king_bar", --bkb
+	"item_manta",
+	"item_black_king_bar",
 	"item_mjollnir",
-	"item_monkey_king_bar", --金箍棒7.14
+	"item_monkey_king_bar",
 	"item_greater_crit",
-	"item_butterfly" --蝴蝶
+	"item_butterfly",
 }
 
 return X
