@@ -18,7 +18,7 @@ X.ItemsToBuy =
 	"item_aghanims_shard", --魔晶 (Chaos Bolt creates Phantasm illusion)
 	"item_heart", --龙心7.20
 	"item_assault", --强袭
-	"item_ultimate_scepter", --蓝杖 (Phantasm upgrades)
+	"item_ultimate_scepter", --蓝杖 (Phantasm ally cast & cooldown reduction)
 	"item_ultimate_scepter_2",
 }
 

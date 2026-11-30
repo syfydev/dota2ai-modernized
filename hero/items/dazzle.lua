@@ -18,7 +18,7 @@ X.ItemsToBuy =
 	"item_mekansm", --梅肯
 	"item_holy_locket", --圣洁头饰 (Shadow Wave heal amp)
 	"item_aghanims_shard", --魔晶 (Nothl Projection range & Through the Realm pull)
-	"item_ultimate_scepter", --蓝杖
+	"item_ultimate_scepter", --蓝杖 (Shadow Wave enemy bounces & physical attack on targets)
 	"item_guardian_greaves", --卫士胫甲
 	"item_sheepstick", --羊刀
 	"item_ultimate_scepter_2",

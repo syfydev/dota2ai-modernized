@@ -16,7 +16,7 @@ X.ItemsToBuy =
 	"item_spirit_vessel", --大骨灰7.07
 	"item_glimmer_cape",
 	"item_blink", --跳刀
-	"item_aghanims_shard", --魔晶
+	"item_aghanims_shard", --魔晶 (Geomagnetic Grip 3s cooldown & ally pull)
 	"item_cyclone", --风杖
 	"item_ultimate_scepter", --蓝杖 (Enchant Remnant)
 	"item_wind_waker",
