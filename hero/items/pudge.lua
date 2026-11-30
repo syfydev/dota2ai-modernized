@@ -11,7 +11,7 @@ X.ItemsToBuy =
 	"item_clarity",
 	"item_boots",
 	-- "item_bracer",
-	"item_hood_of_defiance", 
+	"item_eternal_shroud", --eternal shroud (replaces defunct hood_of_defiance)
 	"item_magic_wand",
 	"item_tranquil_boots",
 	"item_urn_of_shadows",

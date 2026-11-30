@@ -15,7 +15,7 @@ X.ItemsToBuy =
 	"item_maelstrom", --电锤7.14
 	"item_invis_sword", --隐刀
 	"item_mjollnir", --大雷锤
-	"item_ravel_boots", --飞鞋
+	"item_travel_boots", --飞鞋
 	"item_silver_edge", --大隐刀
 	"item_orchid", --紫苑
 	"item_black_king_bar", --BKB

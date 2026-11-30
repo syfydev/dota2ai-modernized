@@ -11,7 +11,7 @@ X.ItemsToBuy =
 	"item_flask",
 	"item_magic_wand",
 	"item_arcane_boots", --秘法鞋
-	"item_hood_of_defiance",
+	"item_eternal_shroud", --eternal shroud (replaces defunct hood_of_defiance; needed for shroud upgrade)
 	"item_kaya",
 	"item_eternal_shroud", 
 	"item_octarine_core",

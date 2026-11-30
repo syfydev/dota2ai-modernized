@@ -10,7 +10,7 @@ X.ItemsToBuy =
 	"item_clarity",
 	"item_magic_stick",
 	"item_phase_boots",
-	"item_medallion_of_courage", --勋章
+	-- item_medallion_of_courage removed in 7.42; replaced by solar_crest directly
 	"item_force_staff", --推推7.14
 	"item_solar_crest", --大勋章7.20
 	"item_dragon_lance", --魔龙枪

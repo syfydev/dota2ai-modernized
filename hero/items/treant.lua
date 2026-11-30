@@ -12,7 +12,7 @@ X.ItemsToBuy =
 	"item_magic_stick",
 	"item_bracer",
 	"item_arcane_boots", --秘法鞋
-	"item_medallion_of_courage", --勋章
+	-- item_medallion_of_courage removed in 7.42; replaced by solar_crest directly
 	"item_mekansm", --梅肯
 	"item_guardian_greaves", --卫士胫甲
 	"item_force_staff",

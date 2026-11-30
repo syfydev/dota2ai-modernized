@@ -16,7 +16,7 @@ X.ItemsToBuy =
 	"item_magic_wand",
 	"item_blink", --跳刀
 	"item_vladmir",
-	"item_medallion_of_courage",
+	-- item_medallion_of_courage removed in 7.42; replaced by solar_crest directly
 	"item_solar_crest",
 	"item_aghanims_shard",
 	"item_overwhelming_blink",

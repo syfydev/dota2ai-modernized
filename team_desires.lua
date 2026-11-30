@@ -84,17 +84,7 @@ function GetCommonPushLaneDesires()
 		common = common + 0.001 * remain
 	end
 
-	if itemtable["item_necronomicon"] ~= nil then
-		common = common + 150 * itemtable["item_necronomicon"].count / time
-	end
-
-	if itemtable["item_necronomicon2"] ~= nil then
-		common = common + 180 * itemtable["item_necronomicon2"].count / time
-	end
-
-	if itemtable["item_necronomicon3"] ~= nil then
-		common = common + 210 * itemtable["item_necronomicon3"].count / time
-	end
+	-- item_necronomicon removed in patch 7.35; blocks removed to prevent stale desire inflation
 
 	return Min(common, 0.66)
 end

@@ -25,7 +25,7 @@ end
 
 function utilityModule.UCanCast(npcEnemy) --magic immune
 	return npcEnemy:CanBeSeen() and not npcEnemy:IsInvulnerable() and not utilityModule.HasImmuneDebuff(npcEnemy) and
-		not AbilityExtension:MustBeIllusion(GetBot(), npcEnemy)
+		not AbilityExtensions:MustBeIllusion(GetBot(), npcEnemy)
 end
 
 function utilityModule.CanCastNoTarget()

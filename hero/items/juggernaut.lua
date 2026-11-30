@@ -9,7 +9,7 @@ X.ItemsToBuy =
 	"item_tango",
 	-- "item_tango",
 	"item_quelling_blade",
-	"item_hat",
+	"item_fluffy_hat", --小帽子 (replaces typo item_hat)
 	"item_phase_boots", --相位7.21
 	"item_wraith_band",
 	-- "item_wraith_band",

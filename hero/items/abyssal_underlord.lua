@@ -14,7 +14,7 @@ X.ItemsToBuy =
 	"item_bracer",
 	"item_arcane_boots",
 	"item_mekansm", --梅肯
-	"item_hood_of_defiance", --挑战
+	"item_eternal_shroud", --eternal shroud (replaces defunct hood_of_defiance; pipe requires hood)
 	"item_crimson_guard", --赤红甲
 	"item_pipe", --笛子
 	"item_guardian_greaves", --卫士胫甲
