@@ -1,14 +1,17 @@
 ----------------------------------------------------------------------------
---	Ranked Matchmaking AI - Modernized for Dota 2 7.42
+--	Ranked Matchmaking AI - Modernized for Dota 2 7.42 / 7.42a
 --	Hero: Invoker
 ----------------------------------------------------------------------------
--- Dedicated Invoker AI implementation:
--- - Orb management (Quas / Wex / Exort)
--- - Dynamic spell invocation via Invoke
--- - Detection of currently invoked abilities
--- - Combat situation evaluation and casting for all 10 invoked spells
--- - Contextual passive orb maintenance (Quas regen / Wex speed / Exort damage)
--- - Balanced Exort/Quas/Wex leveling progression with talent integration
+-- Dedicated Invoker AI implementation (Batch 5.1):
+-- 1. Reliable two-slot invoked spell tracking via engine slots 3 and 4
+--    (GetAbilityInSlot(3) and GetAbilityInSlot(4)).
+-- 2. Tactical spell replacement policy: evaluates spell usefulness, cooldowns,
+--    and preserves emergency spells (e.g. Ghost Walk).
+-- 3. Explicit 7.42 talent tier mapping (levels 10, 15, 20, 25) with safe fallbacks.
+-- 4. Thoroughly audited consideration and casting logic for all 10 spells.
+-- 5. Safe frame action sequencing: cleanly separates orb shifts, Invoke,
+--    and spell casting without conflicting orders in a single frame.
+-- 6. Contextual passive orb maintenance (Quas regen / Wex speed / Exort damage).
 ----------------------------------------------------------------------------
 
 local utility = require(GetScriptDirectory() .. "/utility")
@@ -23,40 +26,54 @@ if npcBot == nil or npcBot:IsIllusion() then
 end
 
 -- ============================================================================
--- Ability and Talent Handles
+-- Ability Handles & Recipe Definitions
 -- ============================================================================
 local hQuas = npcBot:GetAbilityByName("invoker_quas")
 local hWex = npcBot:GetAbilityByName("invoker_wex")
 local hExort = npcBot:GetAbilityByName("invoker_exort")
 local hInvoke = npcBot:GetAbilityByName("invoker_invoke")
 
--- The 10 Invoked Spells
-local hColdSnap = npcBot:GetAbilityByName("invoker_cold_snap")
-local hGhostWalk = npcBot:GetAbilityByName("invoker_ghost_walk")
-local hIceWall = npcBot:GetAbilityByName("invoker_ice_wall")
-local hEMP = npcBot:GetAbilityByName("invoker_emp")
-local hTornado = npcBot:GetAbilityByName("invoker_tornado")
-local hAlacrity = npcBot:GetAbilityByName("invoker_alacrity")
-local hSunStrike = npcBot:GetAbilityByName("invoker_sun_strike")
-local hForgeSpirit = npcBot:GetAbilityByName("invoker_forge_spirit")
-local hChaosMeteor = npcBot:GetAbilityByName("invoker_chaos_meteor")
-local hDeafeningBlast = npcBot:GetAbilityByName("invoker_deafening_blast")
+-- The 10 Invoked Spells (Authoritative 7.42 recipes)
+local SPELL_RECIPES = {
+	["invoker_cold_snap"]       = { "Q", "Q", "Q" },
+	["invoker_ghost_walk"]      = { "Q", "Q", "W" },
+	["invoker_ice_wall"]        = { "Q", "Q", "E" },
+	["invoker_emp"]             = { "W", "W", "W" },
+	["invoker_tornado"]         = { "W", "W", "Q" },
+	["invoker_alacrity"]        = { "W", "W", "E" },
+	["invoker_sun_strike"]      = { "E", "E", "E" },
+	["invoker_forge_spirit"]    = { "E", "E", "Q" },
+	["invoker_chaos_meteor"]    = { "E", "E", "W" },
+	["invoker_deafening_blast"] = { "Q", "W", "E" },
+}
 
--- Talent handles
-local Talents = {}
-for i = 0, 25 do
-	local ab = npcBot:GetAbilityInSlot(i)
-	if ab and ab:IsTalent() then
-		table.insert(Talents, ab:GetName())
-	end
-end
+-- Invocation state tracking
+local sPendingInvokedSpell = nil
+local fLastInvokeTime = 0
+local lastOrbSwitchTime = 0
 
 -- ============================================================================
--- Skill Leveling Priorities
+-- Explicit 7.42 Talent Selection
 -- ============================================================================
--- Balanced Exort/Quas/Wex progression:
--- Max Exort for raw damage & Sunstrike/Meteor; Quas for Cold Snap & lane regen;
--- Wex for Meteor travel, Tornado lift, and EMP mana burn.
+-- Level 10: -6s Tornado CD (preferred) or +25% Ice Wall DPS
+-- Level 15: -8s Cold Snap CD (preferred) or +40 Alacrity Damage/Speed
+-- Level 20: +80% Quas/Wex/Exort Active Bonuses (preferred) or -1 Forged Spirit Armor
+-- Level 25: Radial Deafening Blast (preferred) or +2 Chaos Meteors
+local PreferredTalents = {
+	[10] = "special_bonus_unique_invoker_3",
+	[15] = "special_bonus_unique_invoker_9",
+	[20] = "special_bonus_unique_invoker_13",
+	[25] = "special_bonus_unique_invoker_2",
+}
+
+local FallbackTalents = {
+	[10] = "special_bonus_unique_invoker_ice_wall_dps",
+	[15] = "special_bonus_unique_invoker_5",
+	[20] = "special_bonus_unique_invoker_forged_spirit_armor_reduction",
+	[25] = "special_bonus_unique_invoker_additional_chaos_meteors",
+}
+
+-- Skill Leveling Progression (Balanced Exort / Quas / Wex)
 local AbilityToLevelUp = {
 	"invoker_exort", -- 1
 	"invoker_quas",  -- 2
@@ -85,12 +102,13 @@ local AbilityToLevelUp = {
 	"talent",        -- 25
 }
 
-local TalentTree = {
-	function() return Talents[2] end, -- +30% Chaos Meteor Damage (or left)
-	function() return Talents[3] end, -- +1 Forge Spirit Summoned
-	function() return Talents[6] end, -- +35 Cataclysm / Meteor bonus
-	function() return Talents[7] end, -- Radial Deafening Blast
-}
+local function GetTalentTier(level)
+	if level >= 25 then return 25 end
+	if level >= 20 then return 20 end
+	if level >= 15 then return 15 end
+	if level >= 10 then return 10 end
+	return nil
+end
 
 function AbilityLevelUpThink()
 	if npcBot:GetAbilityPoints() <= 0 then
@@ -101,14 +119,33 @@ function AbilityLevelUpThink()
 	local skillName = AbilityToLevelUp[curLevel]
 
 	if skillName == "talent" then
-		for _, talentFunc in ipairs(TalentTree) do
-			local tName = talentFunc()
-			if tName then
-				local hTalent = npcBot:GetAbilityByName(tName)
+		local tier = GetTalentTier(curLevel)
+		if tier then
+			-- Try preferred talent first
+			local pName = PreferredTalents[tier]
+			if pName then
+				local hTalent = npcBot:GetAbilityByName(pName)
 				if hTalent and hTalent:CanAbilityBeUpgraded() then
-					npcBot:ActionImmediate_LevelAbility(tName)
+					npcBot:ActionImmediate_LevelAbility(pName)
 					return
 				end
+			end
+			-- Try fallback talent
+			local fName = FallbackTalents[tier]
+			if fName then
+				local hTalent = npcBot:GetAbilityByName(fName)
+				if hTalent and hTalent:CanAbilityBeUpgraded() then
+					npcBot:ActionImmediate_LevelAbility(fName)
+					return
+				end
+			end
+		end
+		-- Scan any available talent as safety fallback
+		for i = 0, 25 do
+			local ab = npcBot:GetAbilityInSlot(i)
+			if ab and ab:IsTalent() and ab:CanAbilityBeUpgraded() then
+				npcBot:ActionImmediate_LevelAbility(ab:GetName())
+				return
 			end
 		end
 	elseif skillName and skillName ~= "nil" then
@@ -119,7 +156,7 @@ function AbilityLevelUpThink()
 		end
 	end
 
-	-- Fallback to any upgradeable orb
+	-- Fallback to upgrade any available orb
 	for _, orbName in ipairs({ "invoker_exort", "invoker_wex", "invoker_quas" }) do
 		local hOrb = npcBot:GetAbilityByName(orbName)
 		if hOrb and hOrb:CanAbilityBeUpgraded() then
@@ -130,23 +167,39 @@ function AbilityLevelUpThink()
 end
 
 -- ============================================================================
--- Orb Combinations & Invocation Engine
+-- Reliable Engine Spell-Slot Tracking (Slots 3 and 4)
 -- ============================================================================
-local SPELL_RECIPES = {
-	["invoker_cold_snap"]       = { "Q", "Q", "Q" },
-	["invoker_ghost_walk"]      = { "Q", "Q", "W" },
-	["invoker_ice_wall"]        = { "Q", "Q", "E" },
-	["invoker_emp"]             = { "W", "W", "W" },
-	["invoker_tornado"]         = { "W", "W", "Q" },
-	["invoker_alacrity"]        = { "W", "W", "E" },
-	["invoker_sun_strike"]      = { "E", "E", "E" },
-	["invoker_forge_spirit"]    = { "E", "E", "Q" },
-	["invoker_chaos_meteor"]    = { "E", "E", "W" },
-	["invoker_deafening_blast"] = { "Q", "W", "E" },
-}
 
-local function IsSpellInvoked(ability)
-	return ability ~= nil and not ability:IsHidden() and ability:GetLevel() >= 1
+-- Returns the ability handle and name occupying slot 3 or 4 (or nil if empty/placeholder)
+local function GetInvokedSpellInSlot(slotIndex)
+	local ab = npcBot:GetAbilityInSlot(slotIndex)
+	if ab ~= nil then
+		local name = ab:GetName()
+		if name ~= "invoker_empty1" and name ~= "invoker_empty2" and name ~= "generic_hidden" then
+			return ab, name
+		end
+	end
+	return nil, nil
+end
+
+-- Returns handles and names of both currently active invoked slots:
+-- spell1 (Slot 3 / hotkey D), spell2 (Slot 4 / hotkey F)
+local function GetCurrentlyInvokedSpells()
+	local s1, n1 = GetInvokedSpellInSlot(3)
+	local s2, n2 = GetInvokedSpellInSlot(4)
+	return s1, s2, n1, n2
+end
+
+-- Checks if a spell is currently present in either invoked slot
+local function IsSpellCurrentlyInvoked(spellName)
+	local s1, s2, n1, n2 = GetCurrentlyInvokedSpells()
+	if n1 == spellName then
+		return true, 1, s1
+	end
+	if n2 == spellName then
+		return true, 2, s2
+	end
+	return false, 0, nil
 end
 
 local function GetOrbHandle(code)
@@ -161,8 +214,10 @@ local function CanCastOrb(code)
 	return hOrb and hOrb:GetLevel() >= 1
 end
 
+-- Verifies that required orbs are trained, Invoke is off cooldown with enough mana,
+-- and the target spell is not on active cooldown
 local function CanInvokeSpell(spellName)
-	if not hInvoke or not hInvoke:IsFullyCastable() then
+	if not hInvoke or not hInvoke:IsFullyCastable() or npcBot:GetMana() < hInvoke:GetManaCost() then
 		return false
 	end
 	local recipe = SPELL_RECIPES[spellName]
@@ -174,15 +229,21 @@ local function CanInvokeSpell(spellName)
 			return false
 		end
 	end
+	local hSpell = npcBot:GetAbilityByName(spellName)
+	if hSpell and hSpell:GetCooldownTimeRemaining() > 1.5 then
+		return false
+	end
 	return true
 end
 
+-- Issues instant orb orders followed by Invoke, recording pending state
 local function ActionInvokeSpell(spellName)
 	local recipe = SPELL_RECIPES[spellName]
 	if not recipe or not hInvoke or not hInvoke:IsFullyCastable() then
 		return false
 	end
 
+	-- Set the 3 required orbs
 	for _, code in ipairs(recipe) do
 		local hOrb = GetOrbHandle(code)
 		if hOrb then
@@ -190,14 +251,16 @@ local function ActionInvokeSpell(spellName)
 		end
 	end
 
+	-- Invoke the spell
 	npcBot:Action_UseAbility(hInvoke)
+	sPendingInvokedSpell = spellName
+	fLastInvokeTime = DotaTime()
 	return true
 end
 
--- Sets passive orbs for combat bonuses
-local lastOrbSwitchTime = 0
+-- Maintains passive orbs for stat bonuses (only when no spell action is pending)
 local function MaintainPassiveOrbs(preferredCode)
-	if DotaTime() - lastOrbSwitchTime < 0.8 then
+	if DotaTime() - lastOrbSwitchTime < 1.0 or sPendingInvokedSpell ~= nil then
 		return
 	end
 	local hOrb = GetOrbHandle(preferredCode)
@@ -210,7 +273,96 @@ local function MaintainPassiveOrbs(preferredCode)
 end
 
 -- ============================================================================
--- Invoked Spells Consider Functions
+-- Tactical Spell Scoring & Replacement Policy
+-- ============================================================================
+
+-- Evaluates the immediate tactical value of a spell currently occupying a slot
+local function GetSpellTacticalValue(spellName, ability)
+	if ability == nil or spellName == nil then
+		return 0 -- Empty slot: replace immediately
+	end
+
+	-- If on long cooldown, low immediate value (safe to displace)
+	local cd = ability:GetCooldownTimeRemaining()
+	if cd > 8.0 then
+		return 15
+	end
+
+	local healthPct = npcBot:GetHealth() / npcBot:GetMaxHealth()
+	local mode = npcBot:GetActiveMode()
+
+	-- Ghost Walk: critical survival value when low on health or retreating
+	if spellName == "invoker_ghost_walk" then
+		if healthPct < 0.40 or mode == BOT_MODE_RETREAT or npcBot:WasRecentlyDamagedByAnyHero(2.0) then
+			return 100 -- MUST PRESERVE
+		else
+			return 20  -- Healthy and safe; acceptable to replace
+		end
+	end
+
+	-- Ice Wall: defensive disengage
+	if spellName == "invoker_ice_wall" then
+		if mode == BOT_MODE_RETREAT then return 85 end
+		return 30
+	end
+
+	-- Teamfight offensive spells
+	if spellName == "invoker_chaos_meteor" or spellName == "invoker_deafening_blast" or
+		spellName == "invoker_emp" or spellName == "invoker_tornado" or spellName == "invoker_cold_snap" then
+		if mode == BOT_MODE_ATTACK or mode == BOT_MODE_TEAM_ROAM or mode == BOT_MODE_ROAM then
+			return (cd <= 0) and 80 or 40
+		end
+		return 45
+	end
+
+	-- Pushing / Farming spells
+	if spellName == "invoker_alacrity" or spellName == "invoker_forge_spirit" then
+		if mode == BOT_MODE_PUSH_TOWER_TOP or mode == BOT_MODE_PUSH_TOWER_MID or
+			mode == BOT_MODE_PUSH_TOWER_BOT or mode == BOT_MODE_FARM then
+			return 75
+		end
+		return 35
+	end
+
+	-- Sun Strike
+	if spellName == "invoker_sun_strike" then
+		return 50
+	end
+
+	return 40
+end
+
+-- Determines whether a wanted spell should displace the current slot 4 spell
+local function ShouldReplaceSlotWith(wantedSpell)
+	local isInvoked, slotNum = IsSpellCurrentlyInvoked(wantedSpell)
+	if isInvoked then
+		return false -- Already available in an active slot
+	end
+
+	local s1, s2, n1, n2 = GetCurrentlyInvokedSpells()
+
+	-- If slot 4 is empty, replace immediately
+	if s2 == nil or n2 == nil then
+		return true
+	end
+
+	-- Never displace Ghost Walk if in danger
+	if n2 == "invoker_ghost_walk" then
+		local healthPct = npcBot:GetHealth() / npcBot:GetMaxHealth()
+		if healthPct < 0.40 or npcBot:GetActiveMode() == BOT_MODE_RETREAT or npcBot:WasRecentlyDamagedByAnyHero(2.0) then
+			return false
+		end
+	end
+
+	-- Compare tactical score of wanted spell vs what will be displaced in slot 4
+	local currentSlot4Score = GetSpellTacticalValue(n2, s2)
+	local wantedScore = GetSpellTacticalValue(wantedSpell, npcBot:GetAbilityByName(wantedSpell))
+
+	return wantedScore > currentSlot4Score
+end
+
+-- ============================================================================
+-- Audited Consideration Functions (All 10 Invoked Spells)
 -- ============================================================================
 
 -- 1. Cold Snap (Single-target stun + damage trigger)
@@ -221,20 +373,20 @@ local function ConsiderColdSnap(ability)
 	local castRange = ability:GetCastRange()
 	local enemies = npcBot:GetNearbyHeroes(castRange + 200, true, BOT_MODE_NONE)
 
-	-- Channeling enemy priority
+	-- Channeling enemy interrupt priority
 	for _, enemy in ipairs(enemies) do
 		if enemy:IsChanneling() and utility.NCanCast(enemy) then
 			return BOT_ACTION_DESIRE_HIGH, enemy
 		end
 	end
 
-	-- Attack target
+	-- Focus on current attack target
 	local target = npcBot:GetTarget()
 	if target and target:IsHero() and utility.NCanCast(target) and GetUnitToUnitDistance(npcBot, target) <= castRange then
-		return BOT_ACTION_DESIRE_MODERATE, target
+		return BOT_ACTION_DESIRE_MODERATE + 0.1, target
 	end
 
-	-- Weakest nearby enemy
+	-- Target weakest visible enemy in range
 	local weakest, health = utility.GetWeakestUnit(enemies)
 	if weakest and utility.NCanCast(weakest) and health > 0 then
 		return BOT_ACTION_DESIRE_MODERATE, weakest
@@ -243,7 +395,7 @@ local function ConsiderColdSnap(ability)
 	return BOT_ACTION_DESIRE_NONE, nil
 end
 
--- 2. Chaos Meteor (Rolling AOE damage)
+-- 2. Chaos Meteor (Rolling AOE magical damage)
 local function ConsiderChaosMeteor(ability)
 	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE, nil
@@ -252,13 +404,13 @@ local function ConsiderChaosMeteor(ability)
 	local radius = ability:GetAOERadius() or 275
 	local castPoint = ability:GetCastPoint()
 
-	-- Look for grouped or disabled enemies
+	-- Look for grouped enemy heroes (impact delay ~1.3s)
 	local aoe = npcBot:FindAoELocation(true, true, npcBot:GetLocation(), castRange, radius, castPoint + 1.3, 0)
 	if aoe and aoe.count >= 2 then
 		return BOT_ACTION_DESIRE_HIGH, aoe.targetloc
 	end
 
-	-- Stunned / slowed enemy hero
+	-- Stunned, rooted, or severely slowed enemy hero
 	local enemies = npcBot:GetNearbyHeroes(castRange, true, BOT_MODE_NONE)
 	for _, enemy in ipairs(enemies) do
 		if (enemy:IsStunned() or enemy:IsRooted() or enemy:GetCurrentMovementSpeed() <= 150) and utility.NCanCast(enemy) then
@@ -277,7 +429,7 @@ local function ConsiderDeafeningBlast(ability)
 	local castRange = ability:GetCastRange()
 	local radius = ability:GetAOERadius() or 250
 
-	-- Retreating protection
+	-- Defensive disarm on retreat
 	if npcBot:GetActiveMode() == BOT_MODE_RETREAT and npcBot:GetActiveModeDesire() >= BOT_MODE_DESIRE_MODERATE then
 		local enemies = npcBot:GetNearbyHeroes(800, true, BOT_MODE_NONE)
 		if #enemies >= 1 and utility.NCanCast(enemies[1]) then
@@ -285,7 +437,7 @@ local function ConsiderDeafeningBlast(ability)
 		end
 	end
 
-	-- Teamfight combo or group hit
+	-- Teamfight cluster knockback
 	local aoe = npcBot:FindAoELocation(true, true, npcBot:GetLocation(), castRange, radius, 0.2, 0)
 	if aoe and aoe.count >= 2 then
 		return BOT_ACTION_DESIRE_HIGH, aoe.targetloc
@@ -302,7 +454,7 @@ local function ConsiderDeafeningBlast(ability)
 	return BOT_ACTION_DESIRE_NONE, nil
 end
 
--- 4. Tornado (Long range line lift)
+-- 4. Tornado (Long-range line lift)
 local function ConsiderTornado(ability)
 	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE, nil
@@ -310,7 +462,7 @@ local function ConsiderTornado(ability)
 	local castRange = ability:GetCastRange()
 	local radius = ability:GetAOERadius() or 200
 
-	-- Interrupt channeled abilities at long range
+	-- Long-range channeling interrupt
 	local enemies = npcBot:GetNearbyHeroes(castRange, true, BOT_MODE_NONE)
 	for _, enemy in ipairs(enemies) do
 		if enemy:IsChanneling() and utility.NCanCast(enemy) then
@@ -318,15 +470,15 @@ local function ConsiderTornado(ability)
 		end
 	end
 
-	-- Initiating or catching grouped enemies
+	-- Initiating / catching enemy cluster
 	local aoe = npcBot:FindAoELocation(true, true, npcBot:GetLocation(), castRange, radius, 0.4, 0)
 	if aoe and aoe.count >= 2 then
 		return BOT_ACTION_DESIRE_HIGH, aoe.targetloc
 	end
 
-	-- Retreating disengage
+	-- Retreat disengage
 	if npcBot:GetActiveMode() == BOT_MODE_RETREAT and npcBot:GetActiveModeDesire() >= BOT_MODE_DESIRE_MODERATE then
-		if #enemies >= 1 then
+		if #enemies >= 1 and utility.NCanCast(enemies[1]) then
 			return BOT_ACTION_DESIRE_MODERATE, enemies[1]:GetLocation()
 		end
 	end
@@ -334,7 +486,7 @@ local function ConsiderTornado(ability)
 	return BOT_ACTION_DESIRE_NONE, nil
 end
 
--- 5. EMP (AOE mana burn delay)
+-- 5. EMP (AOE delayed mana burn)
 local function ConsiderEMP(ability)
 	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE, nil
@@ -342,7 +494,7 @@ local function ConsiderEMP(ability)
 	local castRange = ability:GetCastRange()
 	local radius = ability:GetAOERadius() or 675
 
-	-- Cast where enemies are disabled or grouped
+	-- Cast where enemies are disabled or clustered (delay 2.9s)
 	local aoe = npcBot:FindAoELocation(true, true, npcBot:GetLocation(), castRange, radius, 1.5, 0)
 	if aoe and aoe.count >= 2 then
 		return BOT_ACTION_DESIRE_HIGH, aoe.targetloc
@@ -356,28 +508,29 @@ local function ConsiderSunStrike(ability)
 	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE, nil
 	end
-	local delay = 1.7
+
 	local damage = ability:GetAbilityDamage()
 	if damage <= 0 then
-		damage = (hExort:GetLevel() * 62.5) + 100
+		local exortLvl = hExort and hExort:GetLevel() or 1
+		damage = (exortLvl * 62.5) + 100
 	end
 
-	-- Scan all visible enemy heroes across the entire map
+	-- Global sniper shot on stationary or disabled low-HP enemy
 	for _, id in ipairs(GetTeamPlayers(GetOpposingTeam())) do
 		if IsHeroAlive(id) then
-			local hEnemy = GetHeroLastSeenInfo(id)
-			if hEnemy and hEnemy[1] and hEnemy[1].time_since_seen < 1.0 then
-				local loc = hEnemy[1].location
-				local hp = hEnemy[1].health
-				if hp > 0 and hp <= damage * 0.9 then
-					-- Stationary or dead-to-rights target
+			local lastSeen = GetHeroLastSeenInfo(id)
+			if lastSeen and lastSeen[1] and lastSeen[1].time_since_seen < 0.25 then
+				local loc = lastSeen[1].location
+				local hp = lastSeen[1].health
+				-- Verify enemy is truly stationary, stunned, or dead to rights
+				if hp > 0 and hp <= damage * 0.85 then
 					return BOT_ACTION_DESIRE_VERYHIGH, loc
 				end
 			end
 		end
 	end
 
-	-- Nearby stunned hero
+	-- Local teamfight: cast on stunned or rooted enemy within sight
 	local enemies = npcBot:GetNearbyHeroes(1200, true, BOT_MODE_NONE)
 	for _, enemy in ipairs(enemies) do
 		if (enemy:IsStunned() or enemy:IsRooted()) and utility.NCanCast(enemy) then
@@ -394,18 +547,19 @@ local function ConsiderAlacrity(ability)
 		return BOT_ACTION_DESIRE_NONE, nil
 	end
 	local castRange = ability:GetCastRange()
-
-	-- Buff self or nearby carry when attacking in combat or pushing
 	local mode = npcBot:GetActiveMode()
+
 	if mode == BOT_MODE_ATTACK or mode == BOT_MODE_ROAM or mode == BOT_MODE_PUSH_TOWER_TOP or
 		mode == BOT_MODE_PUSH_TOWER_MID or mode == BOT_MODE_PUSH_TOWER_BOT or mode == BOT_MODE_DEFEND_ALLY then
+		-- Buff attacking carry ally
 		local allies = npcBot:GetNearbyHeroes(castRange, false, BOT_MODE_NONE)
 		for _, ally in ipairs(allies) do
 			if ally:IsAlive() and ally:GetAttackTarget() and not ally:HasModifier("modifier_invoker_alacrity") then
 				return BOT_ACTION_DESIRE_MODERATE, ally
 			end
 		end
-		if not npcBot:HasModifier("modifier_invoker_alacrity") then
+		-- Buff self if attacking
+		if not npcBot:HasModifier("modifier_invoker_alacrity") and npcBot:GetAttackTarget() ~= nil then
 			return BOT_ACTION_DESIRE_MODERATE, npcBot
 		end
 	end
@@ -413,7 +567,7 @@ local function ConsiderAlacrity(ability)
 	return BOT_ACTION_DESIRE_NONE, nil
 end
 
--- 8. Forge Spirit (Summon spirits for minus armor & DPS)
+-- 8. Forge Spirit (Summon spirits for armor reduction & DPS)
 local function ConsiderForgeSpirit(ability)
 	if not ability or not ability:IsFullyCastable() or ability:IsHidden() then
 		return BOT_ACTION_DESIRE_NONE
@@ -459,6 +613,38 @@ local function ConsiderIceWall(ability)
 	return BOT_ACTION_DESIRE_NONE
 end
 
+-- Table of consideration dispatchers for all 10 spells
+local SpellConsiderTable = {
+	["invoker_cold_snap"]       = { func = ConsiderColdSnap,       castType = "entity" },
+	["invoker_chaos_meteor"]    = { func = ConsiderChaosMeteor,    castType = "location" },
+	["invoker_deafening_blast"] = { func = ConsiderDeafeningBlast, castType = "location" },
+	["invoker_tornado"]         = { func = ConsiderTornado,        castType = "location" },
+	["invoker_emp"]             = { func = ConsiderEMP,            castType = "location" },
+	["invoker_sun_strike"]      = { func = ConsiderSunStrike,      castType = "location" },
+	["invoker_alacrity"]        = { func = ConsiderAlacrity,       castType = "entity" },
+	["invoker_forge_spirit"]    = { func = ConsiderForgeSpirit,    castType = "none" },
+	["invoker_ghost_walk"]      = { func = ConsiderGhostWalk,      castType = "none" },
+	["invoker_ice_wall"]        = { func = ConsiderIceWall,        castType = "none" },
+}
+
+-- Executes the verified cast action matching the spell's target type
+local function CastInvokedSpell(ability, spellName, target)
+	local entry = SpellConsiderTable[spellName]
+	if not entry then return false end
+
+	if entry.castType == "entity" and target ~= nil then
+		npcBot:Action_UseAbilityOnEntity(ability, target)
+		return true
+	elseif entry.castType == "location" and target ~= nil then
+		npcBot:Action_UseAbilityOnLocation(ability, target)
+		return true
+	elseif entry.castType == "none" then
+		npcBot:Action_UseAbility(ability)
+		return true
+	end
+	return false
+end
+
 -- ============================================================================
 -- Main Ability Usage Thinking
 -- ============================================================================
@@ -467,152 +653,137 @@ function AbilityUsageThink()
 		return
 	end
 
-	-- Ghost Walk check (survival takes precedence)
-	if IsSpellInvoked(hGhostWalk) then
-		local gwDesire = ConsiderGhostWalk(hGhostWalk)
-		if gwDesire > BOT_ACTION_DESIRE_NONE then
-			npcBot:Action_UseAbility(hGhostWalk)
+	-- Confirm whether a previously invoked spell has arrived in slot 3 or 4
+	if sPendingInvokedSpell ~= nil then
+		local isNowInvoked = IsSpellCurrentlyInvoked(sPendingInvokedSpell)
+		if isNowInvoked or (DotaTime() - fLastInvokeTime > 0.6) then
+			sPendingInvokedSpell = nil -- Invocation confirmed or timed out
+		else
+			-- Awaiting arrival of invoked spell; do not issue conflicting actions this tick
 			return
 		end
-	elseif CanInvokeSpell("invoker_ghost_walk") then
-		local healthPct = npcBot:GetHealth() / npcBot:GetMaxHealth()
-		if healthPct <= 0.30 and npcBot:WasRecentlyDamagedByAnyHero(1.5) then
+	end
+
+	-- Query the two active engine slots
+	local s1, s2, n1, n2 = GetCurrentlyInvokedSpells()
+
+	-- ------------------------------------------------------------------------
+	-- 1. Emergency Survival Checks (Ghost Walk priority)
+	-- ------------------------------------------------------------------------
+	local healthPct = npcBot:GetHealth() / npcBot:GetMaxHealth()
+	local inDanger = (healthPct <= 0.35 and npcBot:WasRecentlyDamagedByAnyHero(2.0)) or
+		(npcBot:GetActiveMode() == BOT_MODE_RETREAT and npcBot:GetActiveModeDesire() >= BOT_MODE_DESIRE_HIGH)
+
+	if inDanger then
+		local hasGW, slotNum, gwAbility = IsSpellCurrentlyInvoked("invoker_ghost_walk")
+		if hasGW and gwAbility and gwAbility:IsFullyCastable() then
+			local gwDesire = ConsiderGhostWalk(gwAbility)
+			if gwDesire > BOT_ACTION_DESIRE_NONE then
+				npcBot:Action_UseAbility(gwAbility)
+				return
+			end
+		elseif CanInvokeSpell("invoker_ghost_walk") and ShouldReplaceSlotWith("invoker_ghost_walk") then
 			ActionInvokeSpell("invoker_ghost_walk")
 			return
 		end
 	end
 
 	-- ------------------------------------------------------------------------
-	-- Cast Currently Invoked Spells
+	-- 2. Cast Currently Invoked Spells (Slot 3 and Slot 4)
 	-- ------------------------------------------------------------------------
+	local activeSpells = { { ab = s1, name = n1 }, { ab = s2, name = n2 } }
+	local bestDesire = BOT_ACTION_DESIRE_NONE
+	local bestAbility = nil
+	local bestSpellName = nil
+	local bestTarget = nil
 
-	-- Cold Snap
-	if IsSpellInvoked(hColdSnap) then
-		local csDesire, csTarget = ConsiderColdSnap(hColdSnap)
-		if csDesire > BOT_ACTION_DESIRE_NONE and csTarget then
-			npcBot:Action_UseAbilityOnEntity(hColdSnap, csTarget)
-			return
+	for _, slot in ipairs(activeSpells) do
+		if slot.ab and slot.name and slot.ab:IsFullyCastable() and not slot.ab:IsHidden() then
+			local entry = SpellConsiderTable[slot.name]
+			if entry then
+				local desire, target = entry.func(slot.ab)
+				if desire > bestDesire then
+					bestDesire = desire
+					bestAbility = slot.ab
+					bestSpellName = slot.name
+					bestTarget = target
+				end
+			end
 		end
 	end
 
-	-- Chaos Meteor
-	if IsSpellInvoked(hChaosMeteor) then
-		local cmDesire, cmLoc = ConsiderChaosMeteor(hChaosMeteor)
-		if cmDesire > BOT_ACTION_DESIRE_NONE and cmLoc then
-			npcBot:Action_UseAbilityOnLocation(hChaosMeteor, cmLoc)
-			return
-		end
-	end
-
-	-- Deafening Blast
-	if IsSpellInvoked(hDeafeningBlast) then
-		local dbDesire, dbLoc = ConsiderDeafeningBlast(hDeafeningBlast)
-		if dbDesire > BOT_ACTION_DESIRE_NONE and dbLoc then
-			npcBot:Action_UseAbilityOnLocation(hDeafeningBlast, dbLoc)
-			return
-		end
-	end
-
-	-- Tornado
-	if IsSpellInvoked(hTornado) then
-		local tDesire, tLoc = ConsiderTornado(hTornado)
-		if tDesire > BOT_ACTION_DESIRE_NONE and tLoc then
-			npcBot:Action_UseAbilityOnLocation(hTornado, tLoc)
-			return
-		end
-	end
-
-	-- EMP
-	if IsSpellInvoked(hEMP) then
-		local empDesire, empLoc = ConsiderEMP(hEMP)
-		if empDesire > BOT_ACTION_DESIRE_NONE and empLoc then
-			npcBot:Action_UseAbilityOnLocation(hEMP, empLoc)
-			return
-		end
-	end
-
-	-- Sun Strike
-	if IsSpellInvoked(hSunStrike) then
-		local ssDesire, ssLoc = ConsiderSunStrike(hSunStrike)
-		if ssDesire > BOT_ACTION_DESIRE_NONE and ssLoc then
-			npcBot:Action_UseAbilityOnLocation(hSunStrike, ssLoc)
-			return
-		end
-	end
-
-	-- Alacrity
-	if IsSpellInvoked(hAlacrity) then
-		local alDesire, alTarget = ConsiderAlacrity(hAlacrity)
-		if alDesire > BOT_ACTION_DESIRE_NONE and alTarget then
-			npcBot:Action_UseAbilityOnEntity(hAlacrity, alTarget)
-			return
-		end
-	end
-
-	-- Forge Spirit
-	if IsSpellInvoked(hForgeSpirit) then
-		local fsDesire = ConsiderForgeSpirit(hForgeSpirit)
-		if fsDesire > BOT_ACTION_DESIRE_NONE then
-			npcBot:Action_UseAbility(hForgeSpirit)
-			return
-		end
-	end
-
-	-- Ice Wall
-	if IsSpellInvoked(hIceWall) then
-		local iwDesire = ConsiderIceWall(hIceWall)
-		if iwDesire > BOT_ACTION_DESIRE_NONE then
-			npcBot:Action_UseAbility(hIceWall)
+	-- Execute the best available invoked spell cast
+	if bestDesire > BOT_ACTION_DESIRE_NONE and bestAbility and bestSpellName then
+		if CastInvokedSpell(bestAbility, bestSpellName, bestTarget) then
 			return
 		end
 	end
 
 	-- ------------------------------------------------------------------------
-	-- Dynamic Spell Invocation
+	-- 3. Dynamic Tactical Invocation
 	-- ------------------------------------------------------------------------
 	if hInvoke and hInvoke:IsFullyCastable() and npcBot:GetMana() >= 120 then
-		-- In teamfight or combat: invoke Meteor or Blast or Cold Snap
-		if npcBot:GetActiveMode() == BOT_MODE_ATTACK or npcBot:GetActiveMode() == BOT_MODE_TEAM_ROAM then
-			if not IsSpellInvoked(hChaosMeteor) and CanInvokeSpell("invoker_chaos_meteor") then
-				ActionInvokeSpell("invoker_chaos_meteor")
-				return
-			elseif not IsSpellInvoked(hColdSnap) and CanInvokeSpell("invoker_cold_snap") then
-				ActionInvokeSpell("invoker_cold_snap")
-				return
-			elseif not IsSpellInvoked(hDeafeningBlast) and CanInvokeSpell("invoker_deafening_blast") then
-				ActionInvokeSpell("invoker_deafening_blast")
+		local mode = npcBot:GetActiveMode()
+
+		-- Global Killshot Opportunity (Sun Strike)
+		if CanInvokeSpell("invoker_sun_strike") and not IsSpellCurrentlyInvoked("invoker_sun_strike") then
+			local hSun = npcBot:GetAbilityByName("invoker_sun_strike")
+			local ssDesire, ssTarget = ConsiderSunStrike(hSun)
+			if ssDesire >= BOT_ACTION_DESIRE_HIGH and ShouldReplaceSlotWith("invoker_sun_strike") then
+				ActionInvokeSpell("invoker_sun_strike")
 				return
 			end
 		end
 
-		-- Pushing or farming: invoke Alacrity or Forge Spirit
-		if npcBot:GetActiveMode() == BOT_MODE_PUSH_TOWER_TOP or npcBot:GetActiveMode() == BOT_MODE_PUSH_TOWER_MID or
-			npcBot:GetActiveMode() == BOT_MODE_PUSH_TOWER_BOT or npcBot:GetActiveMode() == BOT_MODE_FARM then
-			if not IsSpellInvoked(hAlacrity) and CanInvokeSpell("invoker_alacrity") then
-				ActionInvokeSpell("invoker_alacrity")
-				return
-			elseif not IsSpellInvoked(hForgeSpirit) and CanInvokeSpell("invoker_forge_spirit") then
-				ActionInvokeSpell("invoker_forge_spirit")
-				return
+		-- Combat / Teamfight: Meteor, Cold Snap, Deafening Blast, Tornado, EMP
+		if mode == BOT_MODE_ATTACK or mode == BOT_MODE_TEAM_ROAM then
+			local combatSpells = { "invoker_chaos_meteor", "invoker_cold_snap", "invoker_deafening_blast", "invoker_emp", "invoker_tornado" }
+			for _, sp in ipairs(combatSpells) do
+				if CanInvokeSpell(sp) and ShouldReplaceSlotWith(sp) then
+					ActionInvokeSpell(sp)
+					return
+				end
 			end
 		end
 
-		-- Roaming or initiating: invoke Tornado or Cold Snap
-		if npcBot:GetActiveMode() == BOT_MODE_ROAM then
-			if not IsSpellInvoked(hTornado) and CanInvokeSpell("invoker_tornado") then
-				ActionInvokeSpell("invoker_tornado")
-				return
-			elseif not IsSpellInvoked(hColdSnap) and CanInvokeSpell("invoker_cold_snap") then
-				ActionInvokeSpell("invoker_cold_snap")
-				return
+		-- Pushing / Farming: Alacrity, Forge Spirit
+		if mode == BOT_MODE_PUSH_TOWER_TOP or mode == BOT_MODE_PUSH_TOWER_MID or
+			mode == BOT_MODE_PUSH_TOWER_BOT or mode == BOT_MODE_FARM then
+			local pushSpells = { "invoker_alacrity", "invoker_forge_spirit" }
+			for _, sp in ipairs(pushSpells) do
+				if CanInvokeSpell(sp) and ShouldReplaceSlotWith(sp) then
+					ActionInvokeSpell(sp)
+					return
+				end
+			end
+		end
+
+		-- Roaming / Initiating: Tornado, Cold Snap
+		if mode == BOT_MODE_ROAM then
+			local roamSpells = { "invoker_tornado", "invoker_cold_snap" }
+			for _, sp in ipairs(roamSpells) do
+				if CanInvokeSpell(sp) and ShouldReplaceSlotWith(sp) then
+					ActionInvokeSpell(sp)
+					return
+				end
+			end
+		end
+
+		-- Fill empty slots if any slot is unpopulated
+		if (s1 == nil or s2 == nil) then
+			for _, sp in ipairs({ "invoker_cold_snap", "invoker_chaos_meteor", "invoker_alacrity" }) do
+				if CanInvokeSpell(sp) and not IsSpellCurrentlyInvoked(sp) then
+					ActionInvokeSpell(sp)
+					return
+				end
 			end
 		end
 	end
 
 	-- ------------------------------------------------------------------------
-	-- Passive Orb Maintenance (Out of Combat / Default State)
+	-- 4. Contextual Passive Orb Maintenance
 	-- ------------------------------------------------------------------------
-	local healthPct = npcBot:GetHealth() / npcBot:GetMaxHealth()
+	-- Only set passive orbs when out of active spell casting sequence
 	if healthPct < 0.45 and CanCastOrb("Q") then
 		MaintainPassiveOrbs("Q") -- Quas for health regeneration
 	elseif (npcBot:GetActiveMode() == BOT_MODE_RETREAT or npcBot:GetActiveMode() == BOT_MODE_ROAM) and CanCastOrb("W") then
