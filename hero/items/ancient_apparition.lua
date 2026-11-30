@@ -11,18 +11,15 @@ X.ItemsToBuy =
 	"item_branches",
 	"item_branches",
 	"item_boots",
-	-- "item_flask",
 	"item_magic_wand",
 	"item_arcane_boots",
 	"item_glimmer_cape", --微光
+	"item_force_staff", --推推
+	"item_aghanims_shard", --冰霜漩涡AOE伤害 (Ice Vortex)
 	"item_ghost",
-	-- "item_cyclone", --风杖
-	"item_ultimate_scepter", --蓝杖
-    "item_hurricane_pike",
-	"item_moon_shard",
+	"item_ultimate_scepter", --蓝杖 (Chilling Touch unlimited)
+	"item_hurricane_pike", --大推推
 	"item_sheepstick", --羊刀
-	-- "item_lotus_orb", --清莲宝珠
-	-- "item_wind_waker",
 	"item_ultimate_scepter_2",
 }
 

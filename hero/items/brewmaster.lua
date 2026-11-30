@@ -7,15 +7,15 @@ local X = {}
 X.ItemsToBuy =
 {
 	"item_tango",
-	-- "item_flask",
+	"item_flask",
 	"item_enchanted_mango",
-	"item_bracer",
 	"item_bracer",
 	"item_phase_boots", --相位7.21
 	"item_magic_wand",
 	"item_blink", --跳刀
 	"item_black_king_bar", --BKB
-	"item_ultimate_scepter", --蓝杖
+	"item_ultimate_scepter", --蓝杖 (Primal Companion)
+	"item_aghanims_shard", --魔晶
 	"item_lotus_orb", --清莲宝珠
 	"item_overwhelming_blink",
 	"item_ultimate_scepter_2",

@@ -11,12 +11,14 @@ X.ItemsToBuy =
 	"item_branches",
 	"item_branches",
 	"item_branches",
-	"item_boots", --圣殿
+	"item_boots",
 	"item_magic_wand", --大魔棒7.14
 	"item_arcane_boots",
 	"item_aether_lens", --以太之镜7.06
-	"item_glimmer_cape", --微光
-	"item_ultimate_scepter", --蓝杖
+	"item_glimmer_cape", --微光 (Fiend Grip invis)
+	"item_aghanims_shard", --魔晶
+	"item_black_king_bar", --BKB (Fiend Grip protection)
+	"item_ultimate_scepter", --蓝杖 (Brain Sap charges)
 	"item_mekansm", --梅肯
 	"item_guardian_greaves", --卫士胫甲
 	"item_octarine_core",

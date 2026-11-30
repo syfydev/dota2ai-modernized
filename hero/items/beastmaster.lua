@@ -12,10 +12,13 @@ X.ItemsToBuy =
 	"item_magic_wand",
 	"item_helm_of_the_dominator",
 	"item_vladmir", --祭品
+	"item_helm_of_the_overlord", --level 2 helm dominator (consumes dominator + vladmir)
+	"item_blink", --跳刀 (Roar initiation)
 	"item_black_king_bar", --BKB
-	"item_helm_of_the_overlord", --level 2 helm dominator 7.30
-	"item_ultimate_scepter",
-	"item_assault",
+	"item_ultimate_scepter", --蓝杖 (Drums of Slom)
+	"item_aghanims_shard",
+	"item_assault", --强袭
+	"item_overwhelming_blink",
 	"item_ultimate_scepter_2",
 	"item_heart",
 }

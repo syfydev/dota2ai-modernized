@@ -13,8 +13,9 @@ X.ItemsToBuy =
 	"item_tranquil_boots",
 	"item_blink", --跳刀
 	"item_force_staff", --推推7.14
-	"item_ultimate_scepter", --蓝杖
 	"item_black_king_bar", --bkb
+	"item_aghanims_shard", --魔晶 (Sticky Napalm attack procs)
+	"item_ultimate_scepter", --蓝杖 (Lasso double target)
 	"item_cyclone", --风杖
 	"item_ultimate_scepter_2",
 	"item_lotus_orb",

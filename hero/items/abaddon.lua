@@ -7,23 +7,19 @@ local X = {}
 X.ItemsToBuy =
 {
 	"item_tango",
-	"item_enchanted_mango",
+	"item_quelling_blade",
 	"item_magic_wand",
-	"item_wraith_band",
-	"item_boots",
 	"item_phase_boots",
-	"item_radiance",
-	"item_mantle",
-	"item_assault",
-	"item_greater_crit"
-	-- "item_vladmir", --祭品7.21
-	-- "item_mekansm", --梅肯
-	-- "item_guardian_greaves", --卫士胫甲
-	-- "item_pipe", --笛子
-	-- "item_helm_of_the_overlord", --level 2 helm dominator 7.30
-	-- "item_ultimate_scepter", --蓝杖
-	-- "item_ultimate_scepter_2",
-	-- "item_lotus_orb" --清莲宝珠
+	"item_echo_sabre",
+	"item_harpoon", -- 7.33 repositioning & stats
+	"item_radiance", -- 辉耀
+	"item_manta", -- 分身斧 (dispel + Curse procs)
+	"item_aghanims_shard",
+	"item_basher", -- 晕锤
+	"item_assault", -- 强袭
+	"item_abyssal_blade", -- 大晕锤
+	"item_ultimate_scepter", -- 蓝杖 (Borrowed Time ally protect)
+	"item_ultimate_scepter_2",
 }
 
 return X
