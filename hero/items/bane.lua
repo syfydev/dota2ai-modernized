@@ -16,9 +16,9 @@ X.ItemsToBuy =
 	"item_arcane_boots",
 	"item_aether_lens", --以太之镜7.06
 	"item_glimmer_cape", --微光 (Fiend Grip invis)
-	"item_aghanims_shard", --魔晶
+	"item_aghanims_shard", --魔晶 (Brain Sap cooldown reduction)
 	"item_black_king_bar", --BKB (Fiend Grip protection)
-	"item_ultimate_scepter", --蓝杖 (Brain Sap charges)
+	"item_ultimate_scepter", --蓝杖 (Fiend Grip illusions & cooldown)
 	"item_mekansm", --梅肯
 	"item_guardian_greaves", --卫士胫甲
 	"item_octarine_core",

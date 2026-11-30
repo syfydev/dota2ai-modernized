@@ -14,9 +14,9 @@ X.ItemsToBuy =
 	"item_phase_boots", --相位
 	"item_blink", --跳刀
 	"item_blade_mail",
-	"item_aghanims_shard",
+	"item_aghanims_shard", --魔晶 (Battle Hunger stacking)
 	"item_black_king_bar", --BKB
-	"item_ultimate_scepter", --蓝杖 (Counter Helix upgrade)
+	"item_ultimate_scepter", --蓝杖 (Counter Helix attack damage reduction debuff)
 	"item_lotus_orb", --清莲宝珠
 	"item_assault",
 	"item_overwhelming_blink",
