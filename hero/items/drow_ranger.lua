@@ -12,13 +12,11 @@ X.ItemsToBuy =
 	"item_power_treads",
 	"item_wraith_band", --系带
 	"item_dragon_lance", --魔龙枪
-	-- "item_aghanims_shard",
-	"item_ultimate_scepter", --蓝杖
-	-- "item_yasha", --夜叉
-	-- "item_mjollnir",
+	"item_aghanims_shard", --冰川 (Glacier)
+	"item_manta", --分身斧
+	"item_hurricane_pike", --大推推
 	"item_silver_edge", 
-	"item_manta",
-	"item_hurricane_pike", --大推推7.20
+	"item_ultimate_scepter", --蓝杖
 	"item_black_king_bar",
 	"item_monkey_king_bar",
 	"item_ultimate_scepter_2",

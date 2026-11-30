@@ -15,8 +15,10 @@ X.ItemsToBuy =
 	"item_magic_wand", --大魔棒7.14
 	"item_arcane_boots",
 	"item_mekansm", --梅肯
-	"item_ghost",
+	"item_holy_locket", --圣洁头饰
 	"item_guardian_greaves", --卫士胫甲
+	"item_vladmir", --祭品 (creep aura)
+	"item_ghost",
 	"item_ultimate_scepter",
 	"item_force_staff",
 	"item_ultimate_scepter_2",

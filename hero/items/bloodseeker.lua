@@ -15,7 +15,6 @@ X.ItemsToBuy =
 	"item_wraith_band",
 	"item_magic_wand",
 	"item_phase_boots", --相位
-	-- "item_blade_mail", --刃甲
 	"item_maelstrom",
 	"item_sange_and_yasha",
 	"item_aghanims_shard", 

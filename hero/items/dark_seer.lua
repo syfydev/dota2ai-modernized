@@ -15,8 +15,9 @@ X.ItemsToBuy =
 	"item_arcane_boots",
 	"item_mekansm", --梅肯
 	"item_guardian_greaves", --卫士胫甲
-	"item_ultimate_scepter",
 	"item_blink", --跳刀
+	"item_aghanims_shard",
+	"item_ultimate_scepter",
 	"item_lotus_orb", --清莲宝珠
 	"item_shivas_guard", --希瓦
 	"item_arcane_blink",
