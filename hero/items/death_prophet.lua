@@ -14,8 +14,8 @@ X.ItemsToBuy =
 	"item_magic_wand",
 	"item_phase_boots",
 	"item_cyclone", --风杖
-	"item_ultimate_scepter", --蓝杖 (Exorcism ghosts on ability hits)
-	"item_aghanims_shard", --魔晶 (Spirit Siphon fear & charges)
+	"item_ultimate_scepter", --蓝杖 (Spirit Siphon extra drain & attack speed theft)
+	"item_aghanims_shard", --魔晶 (Crypt Swarm 2 charges & 100% slow)
 	"item_shivas_guard", --希瓦
 	"item_black_king_bar", --bkb
 	"item_octarine_core", --玲珑心

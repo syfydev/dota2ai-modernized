@@ -15,8 +15,8 @@ X.ItemsToBuy =
 	"item_orchid", --紫苑
 	"item_black_king_bar", --bkb
 	"item_bloodthorn", --血棘 (7.31+ builds from orchid + mage slayer)
-	"item_aghanims_shard", --魔晶 (Silken Bola upgrade)
-	"item_ultimate_scepter", --蓝杖 (Spin Web bonus count/speed & Spinner Snare)
+	"item_aghanims_shard", --魔晶 (Insatiable Hunger stacking damage increase)
+	"item_ultimate_scepter", --蓝杖 (Spinner Snare invisible web lines)
 	"item_assault", --强袭
 	"item_ultimate_scepter_2",
 }

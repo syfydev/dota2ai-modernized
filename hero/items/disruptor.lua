@@ -14,7 +14,7 @@ X.ItemsToBuy =
 	"item_tranquil_boots",
 	"item_force_staff", --推推7.14
 	"item_glimmer_cape",
-	"item_aghanims_shard", --魔晶 (Thunder Strike ground target & area)
+	"item_aghanims_shard", --魔晶 (Kinetic Field repulsion & Kinetic Fence)
 	"item_ultimate_scepter", --蓝杖 (Static Storm item mute & silence)
 	"item_ultimate_scepter_2",
 	"item_sheepstick", --羊刀
