@@ -23,17 +23,18 @@ local AvoidFirestorm = fun1:EveryManySeconds(1, function()
         return t:HasModifier "modifier_abyssal_underlord_firestorm_burn"
     end):ForEach(function(t)
         if not l.avoidFirestorm:Contains(t) then
-            local location
-            t:GetLocation()
-            location.z = 500 + bot:GetBoundingRadius()
-            local zone = AddAvoidanceZone(location)
-            fun1:StartCoroutine(function()
-                while t:HasModifier "modifier_winter_wyvern_winters_curse_aura" do
-                    coroutine.yield()
-                end
-                RemoveAvoidanceZone(zone)
-                return l.avoidFirestorm:Remove_Modify(t)
-            end)
+            local location = t:GetLocation()
+            if location ~= nil then
+                location.z = 500 + bot:GetBoundingRadius()
+                local zone = AddAvoidanceZone(location)
+                fun1:StartCoroutine(function()
+                    while t and not t:IsNull() and t:HasModifier "modifier_abyssal_underlord_firestorm_burn" do
+                        coroutine.yield()
+                    end
+                    RemoveAvoidanceZone(zone)
+                    return l.avoidFirestorm:Remove_Modify(t)
+                end)
+            end
         end
     end)
 end)
@@ -52,15 +53,16 @@ end
 
 local NoNearbyEnemiesWhenLaning = function()
     if bot:GetActiveMode() == BOT_MODE_LANING or
-        IsPushingMode(bot:GetActiveMode()) and A.Dota.GetNearbyHeroes(bot, 1600):Count() == 0 then
+        (IsPushingMode(bot:GetActiveMode()) and A.Dota.GetNearbyHeroes(bot, 1600):Count() == 0) then
         if bot.noNearbyEnemiesWhenLaningTime == nil then
             bot.noNearbyEnemiesWhenLaningTime = DotaTime()
         end
-        if bot.noNearbyEnemiesWhenLaningTime - DotaTime() > 3 then
+        if DotaTime() - bot.noNearbyEnemiesWhenLaningTime > 3 then
             bot.pushWhenNoEnemies = true
         end
     else
         bot.pushWhenNoEnemies = nil
+        bot.noNearbyEnemiesWhenLaningTime = nil
     end
 end
 local Think = function()

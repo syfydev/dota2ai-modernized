@@ -211,6 +211,9 @@ function M.CanSell(npcBot)
 end
 
 function M.GetItemSlotsCount2(npcBot)
+    if npcBot == nil or npcBot:IsNull() then
+        return 0
+    end
     local itemCount = 0
     for i = 0, MAX_INVENTORY_SLOT do
         local sCurItem = npcBot:GetItemInSlot(i)
@@ -638,22 +641,27 @@ UseCourier = AbilityExtensions:EveryManySeconds(0.5, UseCourier)
 M.ItemPurchaseSelf = function()
     local function GetTopItemToBuy()
         local itemInformationTable = GetBot().itemInformationTable
-        if #itemInformationTable == 0 then
+        if not itemInformationTable or #itemInformationTable == 0 then
             return nil
         elseif itemInformationTable[1].isSingleItem then
             return itemInformationTable[1].name
         else
-            return itemInformationTable[1].recipe[1]
+            return itemInformationTable[1].recipe and itemInformationTable[1].recipe[1] or nil
         end
     end
 
     local function RemoveTopItemToBuy()
         local itemInformationTable = GetBot().itemInformationTable
+        if not itemInformationTable or #itemInformationTable == 0 then
+            return
+        end
         if itemInformationTable[1].isSingleItem then
             table.remove(itemInformationTable, 1)
         else
-            table.remove(itemInformationTable[1].recipe, 1)
-            if #itemInformationTable[1].recipe == 0 then
+            if itemInformationTable[1].recipe and #itemInformationTable[1].recipe > 0 then
+                table.remove(itemInformationTable[1].recipe, 1)
+            end
+            if not itemInformationTable[1].recipe or #itemInformationTable[1].recipe == 0 then
                 table.remove(itemInformationTable, 1)
             end
         end
@@ -687,12 +695,16 @@ M.ItemPurchaseSelf = function()
         M.SellExtraItem()
     end
 
-    if #GetBot().itemInformationTable == 0 then
+    if not GetBot().itemInformationTable or #GetBot().itemInformationTable == 0 then
         npcBot:SetNextItemPurchaseValue(0)
-        sNextItem="Out_of_items"
+        sNextItem = "Out_of_items"
         return
     end
     sNextItem = GetTopItemToBuy()
+    if sNextItem == nil then
+        npcBot:SetNextItemPurchaseValue(0)
+        return
+    end
     npcBot:SetNextItemPurchaseValue(GetItemCost(sNextItem))
 
     if npcBot:DistanceFromFountain() <= 2500 or npcBot:GetHealth() / npcBot:GetMaxHealth() <= 0.35 then
@@ -716,9 +728,11 @@ M.ItemPurchaseSelf = function()
                 PurchaseResult = npcBot:ActionImmediate_PurchaseItem(sNextItem)
             end
             local courier = AbilityExtensions:GetMyCourier(npcBot)
-            local ItemCount = M.GetItemSlotsCount2(courier)
-            if courier:DistanceFromSecretShop() <= 250 and ItemCount < 9 then
-                PurchaseResult = courier:ActionImmediate_PurchaseItem(sNextItem)
+            if courier ~= nil and not courier:IsNull() and courier:IsAlive() then
+                local ItemCount = M.GetItemSlotsCount2(courier)
+                if courier:DistanceFromSecretShop() <= 250 and ItemCount < 9 then
+                    PurchaseResult = courier:ActionImmediate_PurchaseItem(sNextItem)
+                end
             end
         elseif #AbilityExtensions:GetStashItems(npcBot) < STASH_SLOT_COUNT then
             -- Buying at fountain
@@ -729,8 +743,8 @@ M.ItemPurchaseSelf = function()
             RemoveTopItemToBuy()
         elseif PurchaseResult ~= -2 then
             print(npcBot:GetUnitName() ..
-                "purchase item failed: " ..
-                sNextItem .. ", fail code: " .. AbilityExtensions:ToIntItemPurchaseResult(PurchaseResult))
+                " purchase item failed: " ..
+                tostring(sNextItem) .. ", fail code: " .. tostring(AbilityExtensions:ToIntItemPurchaseResult(PurchaseResult)))
         end
         if PurchaseResult == PURCHASE_ITEM_OUT_OF_STOCK then
             M.SellSpecifiedItem("item_faerie_fire")
@@ -738,7 +752,7 @@ M.ItemPurchaseSelf = function()
             M.SellSpecifiedItem("item_clarity")
             M.SellSpecifiedItem("item_flask")
         elseif PurchaseResult == PURCHASE_ITEM_INVALID_ITEM_NAME or PurchaseResult == PURCHASE_ITEM_DISALLOWED_ITEM then
-            print("invalid item purchase or disallowed purchase: " .. sNextItem)
+            print("invalid item purchase or disallowed purchase: " .. tostring(sNextItem) .. " - skipping")
             RemoveTopItemToBuy()
         elseif PurchaseResult == PURCHASE_ITEM_INSUFFICIENT_GOLD then
             npcBot.secretShopMode = false
@@ -746,6 +760,10 @@ M.ItemPurchaseSelf = function()
             npcBot.secretShopMode = true
         elseif PurchaseResult == PURCHASE_ITEM_NOT_AT_HOME_SHOP then
             npcBot.secretShopMode = false
+        elseif PurchaseResult == -2 and (GetItemCost(sNextItem) <= 0 and sNextItem ~= "item_tpscroll") then
+            -- Defunct or 0-cost item from old patches that cannot be purchased
+            print("unrecognized or 0-cost item: " .. tostring(sNextItem) .. " - skipping")
+            RemoveTopItemToBuy()
         end
     else
         npcBot.secretShopMode = false

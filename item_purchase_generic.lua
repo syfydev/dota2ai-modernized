@@ -7,11 +7,18 @@ end
 
 local ItemPurchaseSystem = dofile(GetScriptDirectory() .. "/util/ItemPurchaseSystem")
 
-local HeroInfoFile = "NOT IMPLEMENTED"
-
 if bot:IsHero() then
-	HeroInfoFile = require(GetScriptDirectory() .. "/hero/items/" .. string.gsub(GetBot():GetUnitName(), "npc_dota_hero_", ""));
-	ItemPurchaseSystem.CreateItemInformationTable(GetBot(), HeroInfoFile.ItemsToBuy)
+	local heroShortName = string.gsub(bot:GetUnitName(), "npc_dota_hero_", "")
+	local ok, heroInfo = pcall(require, GetScriptDirectory() .. "/hero/items/" .. heroShortName)
+	if ok and heroInfo and heroInfo.ItemsToBuy then
+		ItemPurchaseSystem.CreateItemInformationTable(bot, heroInfo.ItemsToBuy)
+	else
+		-- Safe fallback to default template for any modern hero without a dedicated build file
+		local fallbackOk, fallbackInfo = pcall(require, GetScriptDirectory() .. "/hero/items/_template")
+		if fallbackOk and fallbackInfo and fallbackInfo.ItemsToBuy then
+			ItemPurchaseSystem.CreateItemInformationTable(bot, fallbackInfo.ItemsToBuy)
+		end
+	end
 end
 
 ItemPurchaseThink = ItemPurchaseSystem.ItemPurchaseExtend

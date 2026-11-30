@@ -117,43 +117,97 @@ function CourierUsageThink()
 end
 
 local ExecuteAbilityLevelUp = function(AbilityToLevelUp, TalentTree)
-	local GetAbilityLevelUpIndex = function(npcBot)
-		return npcBot:GetLevel() - npcBot:GetAbilityPoints() + 1 + AbilityToLevelUp.incorrectAbilityLevelUpNumber
-	end
-
 	local npcBot = GetBot()
-	local function GetNextTalent()
-		return AbilityExtensions:First(AbilityExtensions:GetTalents(npcBot), function(t)
-			return not t:IsTrained()
-		end)
-	end
-
-	if AbilityToLevelUp.justLevelUpAbility then
-		if AbilityToLevelUp.abilityPoints == npcBot:GetAbilityPoints() then
-			AbilityToLevelUp.incorrectAbilityLevelUpNumber = AbilityToLevelUp.incorrectAbilityLevelUpNumber + 1
-		end
-		AbilityToLevelUp.justLevelUpAbility = false
-	end
-	AbilityToLevelUp.abilityPoints = npcBot:GetAbilityPoints()
-	if npcBot:GetAbilityPoints() < 1 + AbilityToLevelUp.incorrectAbilityLevelUpNumber or
-		GetGameState() ~= GAME_STATE_PRE_GAME and GetGameState() ~= GAME_STATE_GAME_IN_PROGRESS then
+	if npcBot:GetAbilityPoints() < 1 or
+		(GetGameState() ~= GAME_STATE_PRE_GAME and GetGameState() ~= GAME_STATE_GAME_IN_PROGRESS) then
 		return
 	end
-	local abilityName = AbilityToLevelUp[GetAbilityLevelUpIndex(npcBot)]
-	if abilityName == AbilityExtensions.IncorrectAbilityName or abilityName == AbilityExtensions.SpecialBonusAttributes then
-		AbilityToLevelUp.incorrectAbilityLevelUpNumber = AbilityToLevelUp.incorrectAbilityLevelUpNumber + 1
-		print(npcBot:GetUnitName() .. ": learn error ability: " .. tostring(abilityName))
-	else
-		if abilityName == "talent" then
-			AbilityToLevelUp.talentTreeIndex = AbilityToLevelUp.talentTreeIndex + 1
-			if type(TalentTree[AbilityToLevelUp.talentTreeIndex]) == "function" then
-				abilityName = TalentTree[AbilityToLevelUp.talentTreeIndex]()
-			else
-				abilityName = GetNextTalent():GetName()
+
+	AbilityToLevelUp.incorrectAbilityLevelUpNumber = AbilityToLevelUp.incorrectAbilityLevelUpNumber or 0
+	AbilityToLevelUp.talentTreeIndex = AbilityToLevelUp.talentTreeIndex or 0
+
+	local function GetNextTalent()
+		local talents = AbilityExtensions:GetTalents(npcBot)
+		for _, t in ipairs(talents) do
+			if not t:IsTrained() then
+				return t
 			end
 		end
+		return nil
+	end
+
+	local function FindFirstUpgradableAbility()
+		for i = 0, 25 do
+			local ab = npcBot:GetAbilityInSlot(i)
+			if ab ~= nil and not ab:IsHidden() and not ab:IsTalent() and ab:CanAbilityBeUpgraded() then
+				return ab:GetName()
+			end
+		end
+		local nextTalent = GetNextTalent()
+		if nextTalent ~= nil and nextTalent:CanAbilityBeUpgraded() then
+			return nextTalent:GetName()
+		end
+		return nil
+	end
+
+	local currentTargetIndex = npcBot:GetLevel() - npcBot:GetAbilityPoints() + 1 + AbilityToLevelUp.incorrectAbilityLevelUpNumber
+	local abilityName = AbilityToLevelUp[currentTargetIndex]
+
+	-- If past the end of the table or invalid entry, find any upgradeable skill
+	if abilityName == nil or abilityName == AbilityExtensions.IncorrectAbilityName or abilityName == AbilityExtensions.SpecialBonusAttributes or abilityName == "nil" then
+		local fallbackName = FindFirstUpgradableAbility()
+		if fallbackName ~= nil then
+			npcBot:ActionImmediate_LevelAbility(fallbackName)
+		else
+			AbilityToLevelUp.incorrectAbilityLevelUpNumber = AbilityToLevelUp.incorrectAbilityLevelUpNumber + 1
+		end
+		return
+	end
+
+	if abilityName == "talent" then
+		AbilityToLevelUp.talentTreeIndex = AbilityToLevelUp.talentTreeIndex + 1
+		local talentChoice = nil
+		if TalentTree and TalentTree[AbilityToLevelUp.talentTreeIndex] then
+			if type(TalentTree[AbilityToLevelUp.talentTreeIndex]) == "function" then
+				local ok, res = pcall(TalentTree[AbilityToLevelUp.talentTreeIndex])
+				if ok and res then
+					talentChoice = res
+				end
+			elseif type(TalentTree[AbilityToLevelUp.talentTreeIndex]) == "string" then
+				talentChoice = TalentTree[AbilityToLevelUp.talentTreeIndex]
+			end
+		end
+		if not talentChoice then
+			local t = GetNextTalent()
+			if t then talentChoice = t:GetName() end
+		end
+		if talentChoice then
+			local hTalent = npcBot:GetAbilityByName(talentChoice)
+			if hTalent and hTalent:CanAbilityBeUpgraded() then
+				npcBot:ActionImmediate_LevelAbility(talentChoice)
+				return
+			end
+		end
+		-- If talent not upgradeable yet, fallback to normal skill
+		local fallbackName = FindFirstUpgradableAbility()
+		if fallbackName then
+			npcBot:ActionImmediate_LevelAbility(fallbackName)
+		end
+		return
+	end
+
+	-- Standard ability level-up
+	local hAbility = npcBot:GetAbilityByName(abilityName)
+	if hAbility and hAbility:CanAbilityBeUpgraded() then
 		npcBot:ActionImmediate_LevelAbility(abilityName)
-		AbilityToLevelUp.justLevelUpAbility = true
+	else
+		-- Skip or fallback if this particular ability cannot be upgraded right now
+		local fallbackName = FindFirstUpgradableAbility()
+		if fallbackName then
+			npcBot:ActionImmediate_LevelAbility(fallbackName)
+		else
+			AbilityToLevelUp.incorrectAbilityLevelUpNumber = AbilityToLevelUp.incorrectAbilityLevelUpNumber + 1
+		end
 	end
 end
 
@@ -182,21 +236,70 @@ function BuybackUsageThink()
 	Buyback.BuybackUsageComplement()
 end
 
+local function IsInnateOrFacet(ability)
+	if ability == nil then return false end
+	if ability.IsInnate and ability:IsInnate() then
+		return true
+	end
+	local behavior = ability:GetBehavior()
+	-- DOTA_ABILITY_BEHAVIOR_NOT_LEARNABLE = 64
+	if utility.CheckFlag(behavior, 64) then
+		return true
+	end
+	local name = ability:GetName()
+	if string.find(name, "_innate") or string.find(name, "innate_") or string.find(name, "facet_") then
+		return true
+	end
+	-- Unupgradeable zero-point traits starting at lvl >= 1
+	if not ability:CanAbilityBeUpgraded() and ability:GetMaxLevel() <= 1 and ability:GetLevel() >= 1 then
+		return true
+	end
+	return false
+end
+
 function InitAbility(Abilities, AbilitiesReal, Talents)
 	local npcBot = GetBot()
+	local innateAbilities = {}
+	local innateAbilitiesReal = {}
+	local trainableAbilities = {}
+	local trainableAbilitiesReal = {}
+
 	for i = 0, 25, 1 do
 		local ability = npcBot:GetAbilityInSlot(i)
 		if (ability ~= nil) then
-			if (ability:GetName() ~= "generic_hidden") then
+			local abilityName = ability:GetName()
+			if (abilityName ~= "generic_hidden") then
 				if (ability:IsTalent() == true) then
-					table.insert(Talents, ability:GetName())
+					table.insert(Talents, abilityName)
+				elseif IsInnateOrFacet(ability) then
+					table.insert(innateAbilities, abilityName)
+					table.insert(innateAbilitiesReal, ability)
 				else
-					table.insert(Abilities, ability:GetName())
-					table.insert(AbilitiesReal, ability)
+					table.insert(trainableAbilities, abilityName)
+					table.insert(trainableAbilitiesReal, ability)
 				end
 			end
 		end
 	end
+
+	-- Save innates for bot access
+	npcBot.Innates = innateAbilities
+	npcBot.InnatesReal = innateAbilitiesReal
+	if #innateAbilitiesReal > 0 then
+		npcBot.InnateAbility = innateAbilitiesReal[1]
+	end
+
+	-- Populate primary trainable abilities (Abilities[1..4] are guaranteed Q, W, E, R)
+	for idx, name in ipairs(trainableAbilities) do
+		table.insert(Abilities, name)
+		table.insert(AbilitiesReal, trainableAbilitiesReal[idx])
+	end
+
+	-- Append innates at the end of AbilitiesReal so damage/mana calculations still include them
+	for idx, name in ipairs(innateAbilities) do
+		table.insert(AbilitiesReal, innateAbilitiesReal[idx])
+	end
+
 	npcBot.abilityInited = true -- set to true every time the scripts are reloaded
 end
 

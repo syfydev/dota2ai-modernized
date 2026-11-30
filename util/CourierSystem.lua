@@ -56,18 +56,16 @@ local function IsOnlyInventoryFull(npcHero)
 end
 
 local function CannotCarryOnBackpack(itemName)
-    local items = { "item_gem", "item_rapier", "item_immortal" }
-    for _, v in ipairs(itemName) do
-        if v == items then
-            return true
-        end
-    end
-    return false
+    if not itemName then return false end
+    local items = { item_gem = true, item_rapier = true, item_immortal = true }
+    return items[itemName] == true
 end
 
 local function HasItemCannotCarryOnBackpack(courier)
+    if courier == nil or courier:IsNull() then return false end
     for i = 0, 5 do
-        if CannotCarryOnBackpack(courier:GetItemInSlot(i):GetName()) then
+        local it = courier:GetItemInSlot(i)
+        if it ~= nil and CannotCarryOnBackpack(it:GetName()) then
             return true
         end
     end
@@ -94,15 +92,26 @@ local function IsTheClosestToCourier(npcBot, npcCourier)
 end
 
 local function GetBotCourier(npcBot)
-    local BotCourier = GetCourier(0)
+    if npcBot == nil or npcBot:IsNull() then return nil end
+    local botPlayerID = npcBot:GetPlayerID()
+    local numCouriers = (GetNumCouriers and GetNumCouriers()) or 5
+    for i = 0, numCouriers - 1 do
+        local cr = GetCourier(i)
+        if cr ~= nil and not cr:IsNull() and cr:GetPlayerID() == botPlayerID then
+            return cr
+        end
+    end
     local numPlayer = GetTeamPlayers(GetTeam())
     for i = 1, #numPlayer do
         local member = GetTeamMember(i)
         if member ~= nil and member:GetUnitName() == npcBot:GetUnitName() then
-            BotCourier = GetCourier(i - 1)
+            local cr = GetCourier(i - 1)
+            if cr ~= nil and not cr:IsNull() then
+                return cr
+            end
         end
     end
-    return BotCourier
+    return GetCourier(0)
 end
 
 local function GetCourierEmptySlot(courier)

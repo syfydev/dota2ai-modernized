@@ -920,6 +920,10 @@ local function UseDustThink()
     end
 end
 
+local UseDustThink_Throttled = fun1:EveryManySeconds(0.25, function()
+    UseDustThink()
+end)
+
 function M.Think()
     if fun1:GameNotReallyStarting() then
         return
@@ -929,7 +933,7 @@ function M.Think()
     TeamItemEventThink()
     TeamStateThink()
     BuyDustIfInvisibleEnemies()
-    UseDustThink()
+    UseDustThink_Throttled()
 end
 
 function M.TeamItemThink(npcBot)
