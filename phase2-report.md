@@ -1,7 +1,7 @@
 # Phase 2 Report — Dota 2 7.42 Item Build Modernization
 
 > [!NOTE]
-> **Status:** Batch 1 (`b73a3fe`), Batch 2 (`de9e212`), Batch 3 (`afd429f`, `f36aeb0`, `3d32d1c`), and Batch 4 (`dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`) have been committed and pushed to GitHub.
+> **Status:** Batch 1 (`b73a3fe`), Batch 2 (`de9e212`), Batch 3 (`afd429f`, `f36aeb0`, `3d32d1c`), and Batch 4 (`dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`, `99612c2`) have been committed and pushed to GitHub.
 > **Current Progress:** 62 / 127 heroes modernized and verified.
 > **Branch:** `modernize-7.42` | **Pristine Branch:** `pristine-7.34e` (strictly untouched at `688fe74`).
 
@@ -233,7 +233,8 @@ All builds use verified item names from 7.42. New items introduced since 7.34e a
 
 ---
 
-## 8. Phase 2 Batch 4 Completed & Technical Corrections (Commits `dcf32ca`, `41f5bf7`, `b92cb3d`, `b08f667`)
+## 8. Phase 2 Batch 4 Completed & Technical Corrections (Commits `dcf32ca` → `41f5bf7` → `b92cb3d` → `b08f667` → `99612c2`)
+- **Documented Commit Sequence:** `dcf32ca` → `41f5bf7` → `b92cb3d` → `b08f667` → `99612c2`
 - **Checkpoint Tags:** `checkpoint-pre-batch4`, `checkpoint-pre-batch4-corrections`, `checkpoint-pre-batch4-audit2`, `checkpoint-pre-batch4-audit3`
 - **Technical Corrections & In-Depth Ability Upgrade Audit (7.42):**
   1. **Broodmother:**
@@ -273,7 +274,31 @@ All builds use verified item names from 7.42. New items introduced since 7.34e a
   10. **Earth Spirit:**
       - **Aghanim's Shard:** Upgrades Geomagnetic Grip: reduces cooldown to 3 seconds, increases allied-unit cast range and pull speed. *(Stone Remnant is a separate innate ability and must not be confused with the Shard upgrade).*
       - **Aghanim's Scepter:** Grants Enchant Remnant (temporarily turns an allied or enemy hero into a Stone Remnant that can be kicked, pulled, or smashed).
-- **Validation:** 10/10 Lua AST syntax valid, 0 purchasing deadlocks, 0 invalid items.
+- **Validation Results & Evidence:**
+  - **Lua AST Syntax Validation:** 10/10 files PASS with 0 syntax errors (`luaparser`).
+  - **Genuine Game Data Item Identifier Verification:**
+    - Comparison Source: Authoritative Dota 2 game data extracted directly from VPK `pak01_673.vpk` (`scripts/npc/items.txt`) and cross-referenced with `game/dota/itembuilds/default_*.txt`.
+    - Total Distinct Identifiers: 53
+    - Valid Identifiers: 53 (100%)
+    - Invalid Identifiers: 0
+    - Unresolved Identifiers: 0
+    - Failed Identifiers: None
+  - **Purchasing Deadlock & Progression Simulation (`ItemPurchaseSystem.lua` Model):**
+    - Simulation Model: Hand-modeled exact `ExpandFirstLevel`, `ExpandOnce`, and component consumption (`usedAsRecipeOf`) matching `ItemPurchaseSystem.lua:509-548`.
+    - Component Upgrade Chains Verified:
+      - `broodmother`: `item_boots` → `item_power_treads`, `item_orchid` → `item_bloodthorn`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `chaos_knight`: `item_echo_sabre` → `item_harpoon`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `clinkz`: `item_dragon_lance` → `item_hurricane_pike`
+      - `crystal_maiden`: `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `dazzle`: `item_branches` (x2) → `item_magic_wand` → `item_holy_locket`, `item_boots` → `item_arcane_boots` → `item_guardian_greaves` (+ `item_mekansm`), `item_urn_of_shadows` → `item_spirit_vessel`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `death_prophet`: `item_boots` → `item_phase_boots`, `item_cyclone` → `item_wind_waker`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `disruptor`: `item_wind_lace` → `item_tranquil_boots` → `item_boots_of_bearing`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `dragon_knight`: `item_blink` → `item_overwhelming_blink`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `earth_spirit`: `item_urn_of_shadows` → `item_spirit_vessel`, `item_cyclone` → `item_wind_waker`, `item_blink` → `item_overwhelming_blink`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+      - `earthshaker`: `item_boots` → `item_arcane_boots`, `item_blink` → `item_overwhelming_blink`, `item_ultimate_scepter` → `item_ultimate_scepter_2`
+    - Unresolvable Components: 0
+    - Infinite Recursion / Loops: 0
+    - Purchasing Deadlocks: 0 (All 10 hero builds PASS)
 
 ---
 
