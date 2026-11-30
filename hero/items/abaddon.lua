@@ -18,7 +18,7 @@ X.ItemsToBuy =
 	"item_basher", -- 晕锤
 	"item_assault", -- 强袭
 	"item_abyssal_blade", -- 大晕锤
-	"item_ultimate_scepter", -- 蓝杖 (Borrowed Time ally protect)
+	"item_ultimate_scepter", -- 蓝杖 (Mist Coil upgrade)
 	"item_ultimate_scepter_2",
 }
 

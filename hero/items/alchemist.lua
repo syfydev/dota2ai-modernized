@@ -19,7 +19,6 @@ X.ItemsToBuy =
 	"item_abyssal_blade", --大晕
 	"item_travel_boots",
 	"item_overwhelming_blink",
-	"item_ultimate_scepter_2",
 }
 
 return X

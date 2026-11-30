@@ -16,7 +16,7 @@ X.ItemsToBuy =
 	"item_blade_mail",
 	"item_aghanims_shard",
 	"item_black_king_bar", --BKB
-	"item_ultimate_scepter", --蓝杖 (Berserker Call armor & hunger)
+	"item_ultimate_scepter", --蓝杖 (Counter Helix upgrade)
 	"item_lotus_orb", --清莲宝珠
 	"item_assault",
 	"item_overwhelming_blink",
