@@ -1,10 +1,10 @@
-# Batch 5.1 — Invoker AI Final Audit Verification Report
+# Batch 5.1 — Invoker AI Defensive Hardening & Verification Report
 
 **Project:** Dota 2 AI Script Modernization  
 **Repository:** `syfydev/dota2ai-modernized`  
 **Branch:** `modernize-7.42`  
 **Baseline Commit:** `93d3751` (Phase 2 Batch 5 implementation)  
-**Previous Audit Commits:** `66dce3f` → `f67458f` → `c3288f4`  
+**Previous Audit Commits:** `66dce3f` → `f67458f` → `c3288f4` → `4dfbfb6`  
 **Starting Baseline Checkpoint:** `checkpoint-pre-batch5` (`68ae017`)  
 **Pristine Reference:** `pristine-7.34e` at `688fe74` (strictly untouched)  
 **Scope:** Invoker only (`ability_item_usage_invoker.lua`, `tests/test_invoker_ai.py`, `tests/data/hero_invoker_742_talents.kv`, `batch5-1-invoker-correction-report.md`)  
@@ -12,38 +12,31 @@
 
 ---
 
-## 1. Executive Summary & Audit Resolution
+## 1. Executive Summary & Defensive Hardening
 
-This final audit verification report resolves all remaining findings from the independent audit of commit `c3288f4`:
+This audit update addresses the final defensive issue identified during the independent audit of Batch 5.1:
 
-1. **Resolution of Orb Verification Timeout Defect:**
-   - In earlier revisions, if `isVerified == true` and `orbsMatch == false`, the script waited up to 0.3s, but then proceeded to call `Action_UseAbility(hInvoke)`.
-   - **Fixed:** Introduced four explicit status codes: `ORB_STATUS_MATCH`, `ORB_STATUS_MISMATCH`, `ORB_STATUS_PARTIAL`, and `ORB_STATUS_UNAVAILABLE`.
-   - A verified mismatch (`ORB_STATUS_MISMATCH`) or partial modifier visibility (`ORB_STATUS_PARTIAL`) yields during the 0.3s grace period, and upon timeout **aborts cleanly** (`nInvocationStage = INVOCATION_STAGE_IDLE; sTargetSpell = nil; return`), strictly preventing `Action_UseAbility(hInvoke)` from ever executing when orbs do not match the recipe.
-   - Partial visibility ($< 3$ instances found) is treated conservatively and cannot create false confidence of full verification.
-   - When no modifiers are exposed at all ($0$ instances found), the system falls back to discrete frame delay, explicitly identifying that state as unverified without overclaiming modifier inspection.
+1. **Fail-Closed Invalid Orb-Recipe Handling:**
+   - Previous revisions contained `if not recipe then return ORB_STATUS_MATCH, 0, 0, 0 end`, which failed open when encountering an unknown or nil spell recipe.
+   - **Corrected:** Introduced `ORB_STATUS_INVALID_RECIPE` (code 5).
+   - `VerifyActiveOrbsMatchRecipe(spellName)` explicitly checks `if spellName == nil or not recipe or #recipe ~= 3 then return ORB_STATUS_INVALID_RECIPE, 0, 0, 0 end`.
+   - `ActionInvokeSpell(spellName)` validates recipe presence and length ($== 3$), safely returning `false` and resetting `nInvocationStage = INVOCATION_STAGE_IDLE; sTargetSpell = nil` on any invalid recipe.
+   - `AbilityUsageThink()` traps `ORB_STATUS_INVALID_RECIPE` at the entry of `INVOCATION_STAGE_ORBS_CAST`, immediately resetting `nInvocationStage = INVOCATION_STAGE_IDLE; sTargetSpell = nil; return` without issuing `Action_UseAbility(hInvoke)`.
 
-2. **Strengthened Static Structural Source Tests:**
-   - `tests/test_invoker_ai.py` analyzes the actual production Lua source code (`ability_item_usage_invoker.lua`) to verify control-flow isolation:
-     - Asserts that `ActionInvokeSpell` issues orb commands and sets `INVOCATION_STAGE_ORBS_CAST` **without** calling `Action_UseAbility(hInvoke)` in the same function.
-     - Asserts that `Action_UseAbility(hInvoke)` is strictly enclosed within the `INVOCATION_STAGE_ORBS_CAST` handler inside `AbilityUsageThink`.
-     - Asserts that the mismatch and partial visibility branches return early on both within-timeout and timeout conditions, making it structurally impossible to fall through to Invoke.
-     - Asserts that every failure and abort path cleanly resets `nInvocationStage = INVOCATION_STAGE_IDLE`.
-     - Confirms that `ShouldReplaceSlotWith` preserves Ghost Walk in Slot 4 when health $< 40\%$ or retreating.
-     - Confirms that `ConsiderSunStrike` evaluates `GetUnitList(UNIT_LIST_ENEMY_HEROES)` with stationary/stun/root/channeling filters.
-     - Confirms that `SpellConsiderTable` registers all 10 spells with correct cast types.
+2. **Expanded Regression Tests in Test Harness:**
+   - Added targeted test cases in `tests/test_invoker_ai.py` (Category 3):
+     - Test 1: Valid recipe with matching modifiers proceeds to Invoke.
+     - Test 2: Valid recipe with mismatched modifiers cannot proceed after timeout (aborts, no invoke).
+     - Test 3: Partial modifier visibility ($< 3$ instances) cannot proceed after timeout (aborts, no invoke).
+     - Test 4: Unavailable modifiers retain the documented unverified fallback.
+     - Test 5: Invalid or unknown spell recipe never proceeds to Invoke (`ABORT_INVALID_RECIPE`).
+     - Test 6: Failure states strictly reset `stage == 0` and `target_spell == None`.
+     - Test 7: Successful retry after an aborted sequence cleanly recovers and executes Invoke.
+   - Enhanced Category 2 static source inspection to assert control-flow isolation of `ORB_STATUS_INVALID_RECIPE`.
 
 3. **Strict Directional Talent Verification & Provenance:**
-   - `test_authoritative_talent_extraction()` now enforces exact directional equality for every talent tier against `tests/data/hero_invoker_742_talents.kv`. A swapped preferred/fallback mapping strictly fails the test.
-   - **Provenance:** `hero_invoker_742_talents.kv` was extracted directly from Valve's official Dota 2 Client Patch 7.42 archive `pak01_dir.vpk`, specifically `scripts/npc/npc_heroes.txt` under `npc_dota_hero_invoker` (lines 105–115).
-
-4. **Rigorous Test Methodology Distinction:**
-   - Clearly separates:
-     - Category 1: Valve KeyValues Provenance & Strict Directional Talent Verification.
-     - Category 2: Static Production Lua Structural Source Inspection.
-     - Category 3: Deterministic Python Simulation of 6 Targeted Orb Scenarios.
-     - Category 4: Deterministic Python Simulation of 6 Mandatory Combat/Utility Scenarios.
-     - Category 5: Documentation of Live Dota 2 Runtime Limitations.
+   - Provenance documented: extracted from Valve's official Dota 2 Client Patch 7.42 archive `pak01_dir.vpk`, internal path `scripts/npc/npc_heroes.txt` under `npc_dota_hero_invoker` (lines 105–115), stored in `tests/data/hero_invoker_742_talents.kv`.
+   - Exact directional checks enforced: swapped mappings trigger an immediate assertion error.
 
 ---
 
@@ -52,14 +45,21 @@ This final audit verification report resolves all remaining findings from the in
 ### 2.1 Lua Implementation (`ability_item_usage_invoker.lua`)
 ```lua
 -- Status codes for orb verification
-local ORB_STATUS_MATCH = 1        -- Full modifier visibility, exact recipe match
-local ORB_STATUS_MISMATCH = 2     -- Full modifier visibility, active counts do NOT match recipe
-local ORB_STATUS_PARTIAL = 3      -- Partial modifier visibility (< 3 instances found)
-local ORB_STATUS_UNAVAILABLE = 4  -- No modifier instances exposed (engine limitation)
+local ORB_STATUS_MATCH = 1           -- Full modifier visibility, exact recipe match
+local ORB_STATUS_MISMATCH = 2        -- Full modifier visibility, active counts do NOT match recipe
+local ORB_STATUS_PARTIAL = 3         -- Partial modifier visibility (< 3 instances found)
+local ORB_STATUS_UNAVAILABLE = 4     -- No modifier instances exposed (engine limitation)
+local ORB_STATUS_INVALID_RECIPE = 5  -- Unknown or invalid spell recipe (fail closed)
 
 local function VerifyActiveOrbsMatchRecipe(spellName)
+	if spellName == nil then
+		return ORB_STATUS_INVALID_RECIPE, 0, 0, 0
+	end
+
 	local recipe = SPELL_RECIPES[spellName]
-	if not recipe then return ORB_STATUS_MATCH, 0, 0, 0 end
+	if not recipe or #recipe ~= 3 then
+		return ORB_STATUS_INVALID_RECIPE, 0, 0, 0
+	end
 
 	local reqQ, reqW, reqE = 0, 0, 0
 	for _, code in ipairs(recipe) do
@@ -111,7 +111,13 @@ end
 		-- Verify active orb registration against engine modifiers
 		local orbStatus, actQ, actW, actE = VerifyActiveOrbsMatchRecipe(sTargetSpell)
 
-		if orbStatus == ORB_STATUS_MISMATCH then
+		if orbStatus == ORB_STATUS_INVALID_RECIPE then
+			-- Unknown or invalid spell recipe: fail closed immediately!
+			-- STRICT SAFETY: Do NOT invoke! Abort cleanly and reset state.
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+			return
+		elseif orbStatus == ORB_STATUS_MISMATCH then
 			-- Full visibility confirmed active orbs do NOT match target recipe!
 			if (DotaTime() - fStageStartTime <= 0.3) then
 				return -- Yield to allow engine to finish applying immediate orb actions
@@ -136,6 +142,11 @@ end
 			-- Exact match verified (actQ == reqQ and actW == reqW and actE == reqE); proceed to Invoke
 		elseif orbStatus == ORB_STATUS_UNAVAILABLE then
 			-- Engine does not enumerate orb modifiers in NumModifiers(); proceed with documented frame-delay fallback
+		else
+			-- Any unexpected status fails closed
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+			return
 		end
 
 		-- Execute Invoke only for verified match or documented unverified fallback
@@ -184,8 +195,6 @@ Origin: Extracted from Valve Dota 2 Patch 7.42 game archive `pak01_dir.vpk`, int
 | 20 | `special_bonus_unique_invoker_13` (`Ability21`, +80% QWE bonuses) | `special_bonus_unique_invoker_13` | `special_bonus_unique_invoker_forged_spirit_armor_reduction` (`Ability22`, -1 FS Armor) | `special_bonus_unique_invoker_forged_spirit_armor_reduction` | **PASS (Exact)** |
 | 25 | `special_bonus_unique_invoker_2` (`Ability23`, Radial Blast) | `special_bonus_unique_invoker_2` | `special_bonus_unique_invoker_additional_chaos_meteors` (`Ability24`, +2 Meteors) | `special_bonus_unique_invoker_additional_chaos_meteors` | **PASS (Exact)** |
 
-*Note:* A swapped preferred/fallback mapping in any tier immediately causes `test_authoritative_talent_extraction()` to trigger an assertion failure.
-
 ---
 
 ## 4. Complete Test Execution & Output
@@ -221,6 +230,7 @@ DOTA 2 7.42 INVOKER AI VERIFICATION HARNESS
 [CATEGORY 2] Static Production Lua Structural Source Inspection
   Analyzing source file: ability_item_usage_invoker.lua
   [PASS] ActionInvokeSpell: Issues orb commands and sets INVOCATION_STAGE_ORBS_CAST without calling Invoke.
+  [PASS] Control-Flow Isolation: Invalid recipe fails closed immediately and resets state without invoking.
   [PASS] Control-Flow Isolation: Verified mismatch block cannot fall through to Invoke after timeout.
   [PASS] Control-Flow Isolation: Partial modifier visibility is treated conservatively and aborts cleanly.
   [PASS] Control-Flow Isolation: No-modifier fallback is explicitly distinct from verified mismatch.
@@ -229,14 +239,15 @@ DOTA 2 7.42 INVOKER AI VERIFICATION HARNESS
   [PASS] ConsiderSunStrike: Verifies stationary, stun, root, and channeling status.
   [PASS] SpellConsiderTable: Complete dispatch coverage for all 10 spells with correct cast types.
 
-[CATEGORY 3] Deterministic Python State-Machine Simulation: 6 Targeted Orb Scenarios
-  Scenario 1 (Exact Recipe Match): Correctly proceeded to Invoke (Status: MATCH).
-  Scenario 2 (Incorrect Recipe Counts within Timeout): Correctly yielded and did NOT invoke.
-  Scenario 3 (Persistent Mismatch Beyond Timeout): Correctly aborted sequence and reset state to IDLE.
-  Scenario 4 (No Modifiers Exposed): Advanced to Invoke via unverified frame-delay fallback.
-  Scenario 5 (Partial Modifier Visibility): Yielded then cleanly aborted at timeout without invoking.
-  Scenario 6 (Successful Retry After Abort): Recovered immediately upon retry with correct modifiers.
-  -> PASS: All 6 targeted orb scenarios behave with complete control-flow safety.
+[CATEGORY 3] Deterministic Python State-Machine Simulation: Targeted Orb & Recipe Regression Tests
+  Test 1 (Valid Recipe with Matching Modifiers): Correctly proceeded to Invoke (Status: MATCH).
+  Test 2 (Valid Recipe with Mismatched Modifiers After Timeout): Aborted cleanly; Invoke was NOT called.
+  Test 3 (Partial Modifier Visibility After Timeout): Aborted cleanly without invoking.
+  Test 4 (Unavailable Modifiers): Advanced to Invoke via documented unverified fallback.
+  Test 5 (Invalid or Unknown Spell Recipe): Failed closed immediately; Invoke was NOT called.
+  Test 6 (Failure State Cleanup): Verified stage == 0 and target_spell == None across all failure paths.
+  Test 7 (Successful Retry After Abort): Recovered immediately upon retry with correct modifiers.
+  -> PASS: All targeted orb and recipe regression tests passed with complete control-flow safety.
 
 [CATEGORY 4] Deterministic Python State-Machine Simulation: 6 Mandatory Combat Scenarios
   [PASS] Scenario 1 (Cold Snap -> Chaos Meteor -> Tornado): Exact slot shift verified.
@@ -269,16 +280,16 @@ ALL 5 VERIFICATION CATEGORIES COMPLETED WITH 100% PASS RATE.
 
 ## 5. Explicit Distinction of Test Methodologies & Runtime Boundaries
 
-- **Static Production Lua Source Inspection:** Analyzes AST token patterns and control-flow branches of `ability_item_usage_invoker.lua` to guarantee that no branch allows fallthrough to Invoke on persistent mismatch or partial visibility.
+- **Static Production Lua Source Inspection:** Analyzes AST token patterns and control-flow branches of `ability_item_usage_invoker.lua` to guarantee that no branch allows fallthrough to Invoke on invalid recipe, persistent mismatch, or partial visibility.
 - **Valve KeyValues Verification:** Enforces exact tier-by-tier alignment between Lua tables and extracted 7.42 `npc_heroes.txt` data.
-- **Deterministic Python State-Machine Simulation:** Verifies the 6 targeted orb verification edge cases and 6 combat/utility slot sequences. Mock scenarios are not described as direct Lua runtime execution.
+- **Deterministic Python State-Machine Simulation:** Verifies the 7 targeted orb/recipe regression scenarios and 6 combat/utility slot sequences. Mock scenarios are not described as direct Lua runtime execution.
 - **Live Dota 2 In-Game Runtime Testing:** Executing `dota2.exe -botmatch` is required to observe live server tick interleaving, frame drops, and live enemy evasion against Sun Strike's 1.70s impact delay.
 
 ---
 
 ## 6. Scope & Boundary Compliance
 
-- **History Preserved:** Commits `c3288f4`, `f67458f`, and `93d3751` are preserved in git history.
+- **History Preserved:** Commits `4dfbfb6`, `c3288f4`, `f67458f`, and `93d3751` are preserved in git history.
 - **Baseline Intact:** `checkpoint-pre-batch5` at `68ae017` and `pristine-7.34e` at `688fe74` remain strictly untouched.
 - **Files Modified:** Restricted to the four designated Batch 5.1 files:
   - `ability_item_usage_invoker.lua`

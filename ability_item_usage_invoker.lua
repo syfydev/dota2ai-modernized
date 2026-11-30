@@ -242,18 +242,25 @@ local function CanInvokeSpell(spellName)
 end
 
 -- Status codes for orb verification
-local ORB_STATUS_MATCH = 1        -- Full modifier visibility, exact recipe match
-local ORB_STATUS_MISMATCH = 2     -- Full modifier visibility, active counts do NOT match recipe
-local ORB_STATUS_PARTIAL = 3      -- Partial modifier visibility (< 3 instances found)
-local ORB_STATUS_UNAVAILABLE = 4  -- No modifier instances exposed (engine limitation)
+local ORB_STATUS_MATCH = 1           -- Full modifier visibility, exact recipe match
+local ORB_STATUS_MISMATCH = 2        -- Full modifier visibility, active counts do NOT match recipe
+local ORB_STATUS_PARTIAL = 3         -- Partial modifier visibility (< 3 instances found)
+local ORB_STATUS_UNAVAILABLE = 4     -- No modifier instances exposed (engine limitation)
+local ORB_STATUS_INVALID_RECIPE = 5  -- Unknown or invalid spell recipe (fail closed)
 
 -- Checks whether current active orb instances match the required recipe.
 -- Returns:
---   statusCode: ORB_STATUS_MATCH, ORB_STATUS_MISMATCH, ORB_STATUS_PARTIAL, or ORB_STATUS_UNAVAILABLE
+--   statusCode: ORB_STATUS_MATCH, ORB_STATUS_MISMATCH, ORB_STATUS_PARTIAL, ORB_STATUS_UNAVAILABLE, or ORB_STATUS_INVALID_RECIPE
 --   actQ, actW, actE: observed modifier instance counts
 local function VerifyActiveOrbsMatchRecipe(spellName)
+	if spellName == nil then
+		return ORB_STATUS_INVALID_RECIPE, 0, 0, 0
+	end
+
 	local recipe = SPELL_RECIPES[spellName]
-	if not recipe then return ORB_STATUS_MATCH, 0, 0, 0 end
+	if not recipe or #recipe ~= 3 then
+		return ORB_STATUS_INVALID_RECIPE, 0, 0, 0
+	end
 
 	local reqQ, reqW, reqE = 0, 0, 0
 	for _, code in ipairs(recipe) do
@@ -307,8 +314,14 @@ local function ActionInvokeSpell(spellName)
 		return false -- An invocation sequence is already actively progressing across frames
 	end
 
+	if spellName == nil then
+		return false
+	end
+
 	local recipe = SPELL_RECIPES[spellName]
-	if not recipe or not hInvoke or not hInvoke:IsFullyCastable() then
+	if not recipe or #recipe ~= 3 or not hInvoke or not hInvoke:IsFullyCastable() then
+		nInvocationStage = INVOCATION_STAGE_IDLE
+		sTargetSpell = nil
 		return false
 	end
 
@@ -758,7 +771,13 @@ function AbilityUsageThink()
 		-- Verify active orb registration against engine modifiers
 		local orbStatus, actQ, actW, actE = VerifyActiveOrbsMatchRecipe(sTargetSpell)
 
-		if orbStatus == ORB_STATUS_MISMATCH then
+		if orbStatus == ORB_STATUS_INVALID_RECIPE then
+			-- Unknown or invalid spell recipe: fail closed immediately!
+			-- STRICT SAFETY: Do NOT invoke! Abort cleanly and reset state.
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+			return
+		elseif orbStatus == ORB_STATUS_MISMATCH then
 			-- Full visibility confirmed active orbs do NOT match target recipe!
 			if (DotaTime() - fStageStartTime <= 0.3) then
 				return -- Yield to allow engine to finish applying immediate orb actions
@@ -783,6 +802,11 @@ function AbilityUsageThink()
 			-- Exact match verified (actQ == reqQ and actW == reqW and actE == reqE); proceed to Invoke
 		elseif orbStatus == ORB_STATUS_UNAVAILABLE then
 			-- Engine does not enumerate orb modifiers in NumModifiers(); proceed with documented frame-delay fallback
+		else
+			-- Any unexpected status fails closed
+			nInvocationStage = INVOCATION_STAGE_IDLE
+			sTargetSpell = nil
+			return
 		end
 
 		-- Execute Invoke only for verified match or documented unverified fallback

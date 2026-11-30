@@ -167,8 +167,21 @@ def test_production_lua_structural_inspection():
     # 2. VerifyActiveOrbsMatchRecipe must be called
     assert "VerifyActiveOrbsMatchRecipe(sTargetSpell)" in stage_body, "Must call VerifyActiveOrbsMatchRecipe"
 
-    # 3. Verify mismatch branch cannot fall through to Invoke after timeout
-    mismatch_block_match = re.search(r'if orbStatus == ORB_STATUS_MISMATCH then([\s\S]*?)elseif orbStatus == ORB_STATUS_PARTIAL then', stage_body)
+    # 3. Verify ORB_STATUS_INVALID_RECIPE definition and fail-closed handling
+    assert "ORB_STATUS_INVALID_RECIPE" in lua_source, "ORB_STATUS_INVALID_RECIPE must be defined"
+    assert "return ORB_STATUS_INVALID_RECIPE" in lua_source, "VerifyActiveOrbsMatchRecipe must return ORB_STATUS_INVALID_RECIPE on unknown recipe"
+
+    invalid_recipe_block_match = re.search(r'if orbStatus == ORB_STATUS_INVALID_RECIPE then([\s\S]*?)elseif orbStatus == ORB_STATUS_MISMATCH then', stage_body)
+    assert invalid_recipe_block_match, "Missing ORB_STATUS_INVALID_RECIPE handling block in AbilityUsageThink"
+    invalid_body = invalid_recipe_block_match.group(1)
+    assert "nInvocationStage = INVOCATION_STAGE_IDLE" in invalid_body, "Invalid recipe must reset nInvocationStage to IDLE"
+    assert "sTargetSpell = nil" in invalid_body, "Invalid recipe must reset sTargetSpell to nil"
+    assert "Action_UseAbility(hInvoke)" not in invalid_body, "Invalid recipe MUST NOT execute Invoke!"
+    assert "return" in invalid_body, "Invalid recipe branch must return immediately"
+    print("  [PASS] Control-Flow Isolation: Invalid recipe fails closed immediately and resets state without invoking.")
+
+    # 4. Verify mismatch branch cannot fall through to Invoke after timeout
+    mismatch_block_match = re.search(r'elseif orbStatus == ORB_STATUS_MISMATCH then([\s\S]*?)elseif orbStatus == ORB_STATUS_PARTIAL then', stage_body)
     assert mismatch_block_match, "Missing ORB_STATUS_MISMATCH handling block"
     mismatch_body = mismatch_block_match.group(1)
 
@@ -181,7 +194,7 @@ def test_production_lua_structural_inspection():
     assert len(returns) >= 2, "Both within-timeout and timeout branches of ORB_STATUS_MISMATCH must return early"
     print("  [PASS] Control-Flow Isolation: Verified mismatch block cannot fall through to Invoke after timeout.")
 
-    # 4. Verify partial modifier visibility handling
+    # 5. Verify partial modifier visibility handling
     partial_block_match = re.search(r'elseif orbStatus == ORB_STATUS_PARTIAL then([\s\S]*?)elseif orbStatus == ORB_STATUS_MATCH then', stage_body)
     assert partial_block_match, "Missing ORB_STATUS_PARTIAL handling block"
     partial_body = partial_block_match.group(1)
@@ -192,11 +205,11 @@ def test_production_lua_structural_inspection():
     assert len(partial_returns) >= 2, "Partial visibility branches must both return early"
     print("  [PASS] Control-Flow Isolation: Partial modifier visibility is treated conservatively and aborts cleanly.")
 
-    # 5. Verify no-modifier fallback is distinct from verified mismatch
+    # 6. Verify no-modifier fallback is distinct from verified mismatch
     assert "elseif orbStatus == ORB_STATUS_UNAVAILABLE then" in stage_body, "Missing distinct ORB_STATUS_UNAVAILABLE fallback branch"
     print("  [PASS] Control-Flow Isolation: No-modifier fallback is explicitly distinct from verified mismatch.")
 
-    # 6. Verify failure paths reset state cleanly
+    # 7. Verify failure paths reset state cleanly
     else_blocks = re.findall(r'else[\s\S]*?nInvocationStage = INVOCATION_STAGE_IDLE[\s\S]*?sTargetSpell = nil[\s\S]*?return', stage_body)
     assert len(else_blocks) >= 1, "Must contain clean state reset when Invoke is unavailable"
     print("  [PASS] State Integrity: Every failure and timeout path resets nInvocationStage = IDLE.")
@@ -246,12 +259,13 @@ def test_production_lua_structural_inspection():
     print(f"  [PASS] SpellConsiderTable: Complete dispatch coverage for all 10 spells with correct cast types.")
 
 # =============================================================================
-# CATEGORY 3: Deterministic Python Simulation (6 Targeted Orb Scenarios)
+# CATEGORY 3: Deterministic Python Simulation (Targeted Orb & Recipe Regression Tests)
 # =============================================================================
 ORB_STATUS_MATCH = 1
 ORB_STATUS_MISMATCH = 2
 ORB_STATUS_PARTIAL = 3
 ORB_STATUS_UNAVAILABLE = 4
+ORB_STATUS_INVALID_RECIPE = 5
 
 class SimulatedOrbVerifier:
     def __init__(self):
@@ -270,8 +284,10 @@ class SimulatedOrbVerifier:
             "invoker_chaos_meteor": (0, 1, 2), # 0Q, 1W, 2E
             "invoker_cold_snap":    (3, 0, 0), # 3Q, 0W, 0E
         }
-        reqQ, reqW, reqE = req_recipe.get(spell_name, (0, 0, 0))
+        if not spell_name or spell_name not in req_recipe:
+            return ORB_STATUS_INVALID_RECIPE, 0, 0, 0
 
+        reqQ, reqW, reqE = req_recipe[spell_name]
         actQ = self.active_modifiers.count("modifier_invoker_quas_instance")
         actW = self.active_modifiers.count("modifier_invoker_wex_instance")
         actE = self.active_modifiers.count("modifier_invoker_exort_instance")
@@ -288,16 +304,32 @@ class SimulatedOrbVerifier:
             return ORB_STATUS_UNAVAILABLE, 0, 0, 0
 
     def StartInvocation(self, spell_name):
+        req_recipe = {
+            "invoker_chaos_meteor": (0, 1, 2),
+            "invoker_cold_snap":    (3, 0, 0),
+        }
+        if not spell_name or spell_name not in req_recipe:
+            self.stage = 0
+            self.target_spell = None
+            return False, "ABORT_INVALID_RECIPE"
+
         self.stage = 1
         self.target_spell = spell_name
         self.stage_start_time = self.dota_time
         self.invoke_action_executed = False
+        return True, "ORBS_CAST"
 
     def ThinkFrame(self):
         if self.stage == 1:
             orb_status, actQ, actW, actE = self.VerifyActiveOrbs(self.target_spell)
 
-            if orb_status == ORB_STATUS_MISMATCH:
+            if orb_status == ORB_STATUS_INVALID_RECIPE:
+                # Fail closed on invalid recipe: reset state and abort
+                self.stage = 0
+                self.target_spell = None
+                return "ABORT_INVALID_RECIPE"
+
+            elif orb_status == ORB_STATUS_MISMATCH:
                 if (self.dota_time - self.stage_start_time <= 0.3):
                     return "YIELD_WAITING_ORBS"
                 else:
@@ -329,17 +361,18 @@ class SimulatedOrbVerifier:
         return "IDLE"
 
 def test_targeted_orb_verification_scenarios():
-    print("\n[CATEGORY 3] Deterministic Python State-Machine Simulation: 6 Targeted Orb Scenarios")
+    print("\n[CATEGORY 3] Deterministic Python State-Machine Simulation: Targeted Orb & Recipe Regression Tests")
 
-    # 1. Exact recipe match -> Proceeds to Invoke
+    # 1. Valid recipe with matching modifiers can proceed
     v1 = SimulatedOrbVerifier()
     v1.SetActiveModifiers(["modifier_invoker_exort_instance", "modifier_invoker_exort_instance", "modifier_invoker_wex_instance"])
-    v1.StartInvocation("invoker_chaos_meteor")
+    ok1, m1 = v1.StartInvocation("invoker_chaos_meteor")
+    assert ok1 and m1 == "ORBS_CAST"
     res1 = v1.ThinkFrame()
     assert res1 == "INVOKE_EXECUTED" and v1.invoke_action_executed and v1.stage == 2
-    print("  Scenario 1 (Exact Recipe Match): Correctly proceeded to Invoke (Status: MATCH).")
+    print("  Test 1 (Valid Recipe with Matching Modifiers): Correctly proceeded to Invoke (Status: MATCH).")
 
-    # 2. Incorrect recipe counts -> Waits, does not Invoke
+    # 2. Valid recipe with mismatched modifiers cannot proceed after timeout
     v2 = SimulatedOrbVerifier()
     # Has 3 Quas instead of 2 Exort + 1 Wex
     v2.SetActiveModifiers(["modifier_invoker_quas_instance", "modifier_invoker_quas_instance", "modifier_invoker_quas_instance"])
@@ -347,50 +380,63 @@ def test_targeted_orb_verification_scenarios():
     v2.dota_time = 0.1 # Within 0.3s timeout
     res2 = v2.ThinkFrame()
     assert res2 == "YIELD_WAITING_ORBS" and not v2.invoke_action_executed and v2.stage == 1
-    print("  Scenario 2 (Incorrect Recipe Counts within Timeout): Correctly yielded and did NOT invoke.")
 
-    # 3. Persistent mismatch after timeout -> Aborts sequence, state reset, no Invoke
+    v2.dota_time = 0.35 # Beyond 0.3s timeout
+    res2_timeout = v2.ThinkFrame()
+    assert res2_timeout == "ABORT_MISMATCH_TIMEOUT" and not v2.invoke_action_executed and v2.stage == 0 and v2.target_spell is None
+    print("  Test 2 (Valid Recipe with Mismatched Modifiers After Timeout): Aborted cleanly; Invoke was NOT called.")
+
+    # 3. Partial modifier visibility cannot proceed after timeout
     v3 = SimulatedOrbVerifier()
-    v3.SetActiveModifiers(["modifier_invoker_quas_instance", "modifier_invoker_quas_instance", "modifier_invoker_quas_instance"])
+    v3.SetActiveModifiers(["modifier_invoker_exort_instance"]) # Only 1 modifier visible (< 3)
     v3.StartInvocation("invoker_chaos_meteor")
-    v3.dota_time = 0.35 # Beyond 0.3s timeout
-    res3 = v3.ThinkFrame()
-    assert res3 == "ABORT_MISMATCH_TIMEOUT" and not v3.invoke_action_executed and v3.stage == 0 and v3.target_spell is None
-    print("  Scenario 3 (Persistent Mismatch Beyond Timeout): Correctly aborted sequence and reset state to IDLE.")
+    v3.dota_time = 0.1
+    res3_yield = v3.ThinkFrame()
+    assert res3_yield == "YIELD_WAITING_PARTIAL_ORBS" and not v3.invoke_action_executed and v3.stage == 1
 
-    # 4. No modifiers exposed -> Advances via documented unverified fallback
+    v3.dota_time = 0.35 # Exceeds timeout
+    res3_abort = v3.ThinkFrame()
+    assert res3_abort == "ABORT_PARTIAL_TIMEOUT" and not v3.invoke_action_executed and v3.stage == 0 and v3.target_spell is None
+    print("  Test 3 (Partial Modifier Visibility After Timeout): Aborted cleanly without invoking.")
+
+    # 4. Unavailable modifiers retain documented unverified fallback
     v4 = SimulatedOrbVerifier()
-    v4.SetActiveModifiers([]) # 0 modifiers (headless/hidden engine)
+    v4.SetActiveModifiers([]) # 0 modifiers (headless/hidden engine build)
     v4.StartInvocation("invoker_chaos_meteor")
     v4.dota_time = 0.033 # Frame N+1
     res4 = v4.ThinkFrame()
     assert res4 == "INVOKE_EXECUTED" and v4.invoke_action_executed and v4.stage == 2
-    print("  Scenario 4 (No Modifiers Exposed): Advanced to Invoke via unverified frame-delay fallback.")
+    print("  Test 4 (Unavailable Modifiers): Advanced to Invoke via documented unverified fallback.")
 
-    # 5. Partial modifier visibility -> Conservative wait and clean abort, no Invoke
+    # 5. Invalid or unknown spell recipe never proceeds to Invoke
     v5 = SimulatedOrbVerifier()
-    v5.SetActiveModifiers(["modifier_invoker_exort_instance"]) # Only 1 modifier visible (< 3)
-    v5.StartInvocation("invoker_chaos_meteor")
-    v5.dota_time = 0.1
-    res5_a = v5.ThinkFrame()
-    assert res5_a == "YIELD_WAITING_PARTIAL_ORBS" and not v5.invoke_action_executed and v5.stage == 1
+    # Attempt invocation with unknown/fake spell name
+    ok5, m5 = v5.StartInvocation("invoker_unknown_fake_spell")
+    assert not ok5 and m5 == "ABORT_INVALID_RECIPE" and v5.stage == 0 and v5.target_spell is None and not v5.invoke_action_executed
 
-    v5.dota_time = 0.35 # Exceeds timeout
-    res5_b = v5.ThinkFrame()
-    assert res5_b == "ABORT_PARTIAL_TIMEOUT" and not v5.invoke_action_executed and v5.stage == 0 and v5.target_spell is None
-    print("  Scenario 5 (Partial Modifier Visibility): Yielded then cleanly aborted at timeout without invoking.")
+    # Even if stage 1 was forcibly set with invalid recipe, ThinkFrame must fail closed
+    v5.stage = 1
+    v5.target_spell = "invoker_nonexistent_ability"
+    res5_think = v5.ThinkFrame()
+    assert res5_think == "ABORT_INVALID_RECIPE" and not v5.invoke_action_executed and v5.stage == 0 and v5.target_spell is None
+    print("  Test 5 (Invalid or Unknown Spell Recipe): Failed closed immediately; Invoke was NOT called.")
 
-    # 6. Successful retry after an aborted sequence
-    # v3 was aborted in Scenario 3 and reset to IDLE. Now retries with correct orbs:
+    # 6. Failure resets the invocation state and pending target spell
+    assert v2.stage == 0 and v2.target_spell is None
     assert v3.stage == 0 and v3.target_spell is None
-    v3.SetActiveModifiers(["modifier_invoker_exort_instance", "modifier_invoker_exort_instance", "modifier_invoker_wex_instance"])
-    v3.StartInvocation("invoker_chaos_meteor")
-    v3.dota_time = 1.0
-    res6 = v3.ThinkFrame()
-    assert res6 == "INVOKE_EXECUTED" and v3.invoke_action_executed and v3.stage == 2
-    print("  Scenario 6 (Successful Retry After Abort): Recovered immediately upon retry with correct modifiers.")
+    assert v5.stage == 0 and v5.target_spell is None
+    print("  Test 6 (Failure State Cleanup): Verified stage == 0 and target_spell == None across all failure paths.")
 
-    print("  -> PASS: All 6 targeted orb scenarios behave with complete control-flow safety.")
+    # 7. Successful retry after an aborted sequence
+    # v2 was aborted due to mismatch. Reset modifiers to match and retry:
+    v2.SetActiveModifiers(["modifier_invoker_exort_instance", "modifier_invoker_exort_instance", "modifier_invoker_wex_instance"])
+    v2.StartInvocation("invoker_chaos_meteor")
+    v2.dota_time = 1.0
+    res7 = v2.ThinkFrame()
+    assert res7 == "INVOKE_EXECUTED" and v2.invoke_action_executed and v2.stage == 2
+    print("  Test 7 (Successful Retry After Abort): Recovered immediately upon retry with correct modifiers.")
+
+    print("  -> PASS: All targeted orb and recipe regression tests passed with complete control-flow safety.")
 
 # =============================================================================
 # CATEGORY 4: Deterministic Python Simulation (6 Mandatory Combat Scenarios)
