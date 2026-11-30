@@ -236,9 +236,13 @@ function BuybackUsageThink()
 	Buyback.BuybackUsageComplement()
 end
 
-local function IsInnateOrFacet(ability)
+local function IsInnateAbility(ability)
 	if ability == nil then return false end
 	if ability.IsInnate and ability:IsInnate() then
+		return true
+	end
+	local name = ability:GetName()
+	if string.find(name, "_innate") or string.find(name, "innate_") then
 		return true
 	end
 	local behavior = ability:GetBehavior()
@@ -246,12 +250,30 @@ local function IsInnateOrFacet(ability)
 	if utility.CheckFlag(behavior, 64) then
 		return true
 	end
-	local name = ability:GetName()
-	if string.find(name, "_innate") or string.find(name, "innate_") or string.find(name, "facet_") then
-		return true
-	end
 	-- Unupgradeable zero-point traits starting at lvl >= 1
 	if not ability:CanAbilityBeUpgraded() and ability:GetMaxLevel() <= 1 and ability:GetLevel() >= 1 then
+		return true
+	end
+	return false
+end
+
+local function IsTrainableAbility(ability)
+	if ability == nil then return false end
+	if ability:IsTalent() then return false end
+	local behavior = ability:GetBehavior()
+	-- Abilities with DOTA_ABILITY_BEHAVIOR_NOT_LEARNABLE (64) can never receive ability points
+	if utility.CheckFlag(behavior, 64) then
+		return false
+	end
+	-- Trainable innates (Dragon Knight Dragon Blood, Necrophos Sadist, Omniknight Degen Aura)
+	-- have max level > 1 and consume ability points
+	if ability:GetMaxLevel() > 1 then
+		return true
+	end
+	if ability:CanAbilityBeUpgraded() then
+		return true
+	end
+	if ability:IsUltimate() then
 		return true
 	end
 	return false
@@ -271,12 +293,18 @@ function InitAbility(Abilities, AbilitiesReal, Talents)
 			if (abilityName ~= "generic_hidden") then
 				if (ability:IsTalent() == true) then
 					table.insert(Talents, abilityName)
-				elseif IsInnateOrFacet(ability) then
+				elseif IsInnateAbility(ability) and not IsTrainableAbility(ability) then
+					-- Non-trainable innate trait (e.g. Dawnbreaker Breakpath, Kunkka Admiral's Rum, Largo Amphibian Rhapsody)
 					table.insert(innateAbilities, abilityName)
 					table.insert(innateAbilitiesReal, ability)
 				else
+					-- Trainable abilities (standard skills Q/W/E/R AND trainable innates like Dragon Blood, Sadist, Degen Aura)
 					table.insert(trainableAbilities, abilityName)
 					table.insert(trainableAbilitiesReal, ability)
+					if IsInnateAbility(ability) then
+						table.insert(innateAbilities, abilityName)
+						table.insert(innateAbilitiesReal, ability)
+					end
 				end
 			end
 		end
@@ -295,10 +323,8 @@ function InitAbility(Abilities, AbilitiesReal, Talents)
 		table.insert(AbilitiesReal, trainableAbilitiesReal[idx])
 	end
 
-	-- Append innates at the end of AbilitiesReal so damage/mana calculations still include them
-	for idx, name in ipairs(innateAbilities) do
-		table.insert(AbilitiesReal, innateAbilitiesReal[idx])
-	end
+	-- DO NOT append non-trainable innates to AbilitiesReal.
+	-- AbilitiesReal strictly contains only trainable abilities to prevent combo damage/mana inflation.
 
 	npcBot.abilityInited = true -- set to true every time the scripts are reloaded
 end
