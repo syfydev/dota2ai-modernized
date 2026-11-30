@@ -241,6 +241,52 @@ local function CanInvokeSpell(spellName)
 	return true
 end
 
+-- Checks whether current active orb instances match the required recipe.
+-- Returns:
+--   isMatch (boolean): whether active orbs match the recipe
+--   isVerified (boolean): whether the engine modifier API exposed orb instances
+local function VerifyActiveOrbsMatchRecipe(spellName)
+	local recipe = SPELL_RECIPES[spellName]
+	if not recipe then return true, false end
+
+	local reqQ, reqW, reqE = 0, 0, 0
+	for _, code in ipairs(recipe) do
+		if code == "Q" then reqQ = reqQ + 1
+		elseif code == "W" then reqW = reqW + 1
+		elseif code == "E" then reqE = reqE + 1 end
+	end
+
+	local actQ, actW, actE = 0, 0, 0
+	local numMods = npcBot:NumModifiers()
+	local foundOrbModifier = false
+
+	for i = 0, numMods - 1 do
+		local mName = npcBot:GetModifierName(i)
+		if mName == "modifier_invoker_quas_instance" then
+			actQ = actQ + 1
+			foundOrbModifier = true
+		elseif mName == "modifier_invoker_wex_instance" then
+			actW = actW + 1
+			foundOrbModifier = true
+		elseif mName == "modifier_invoker_exort_instance" then
+			actE = actE + 1
+			foundOrbModifier = true
+		end
+	end
+
+	-- If the engine exposes modifier_invoker_*_instance via NumModifiers(),
+	-- perform strict verification of counts:
+	if foundOrbModifier then
+		local matches = (actQ == reqQ and actW == reqW and actE == reqE)
+		return matches, true
+	end
+
+	-- Limitation: In certain Source 2 bot API builds, internal orb instances
+	-- are treated as intrinsic attributes and not enumerated in NumModifiers().
+	-- In that case, we fall back to frame-delay staging without claiming verified registration.
+	return true, false
+end
+
 -- Initiates staged multi-frame invocation:
 -- Frame N (Stage 1): Issues 3 orb commands via ActionImmediate_UseAbility, sets stage to INVOCATION_STAGE_ORBS_CAST.
 -- Frame N+1 (Stage 2): In AbilityUsageThink, triggers Action_UseAbility(hInvoke), sets stage to INVOCATION_STAGE_INVOKE_CAST.
@@ -695,9 +741,17 @@ function AbilityUsageThink()
 
 	-- Genuinely Staged Multi-Frame Invocation State Machine:
 	-- Stage 1 (Frame N): Orbs set via ActionImmediate_UseAbility (initiated in ActionInvokeSpell).
-	-- Stage 2 (Frame N+1): Orbs registered; Invoke triggered via Action_UseAbility(hInvoke).
+	-- Stage 2 (Frame N+1): Orbs verified/registered; Invoke triggered via Action_UseAbility(hInvoke).
 	-- Stage 3 (Frame N+2+): Arrival in Slot 3/4 polled and verified before enabling spell casting.
 	if nInvocationStage == INVOCATION_STAGE_ORBS_CAST then
+		-- Verify active orb registration if engine modifier query is supported
+		local orbsMatch, isVerified = VerifyActiveOrbsMatchRecipe(sTargetSpell)
+		if isVerified and not orbsMatch then
+			if (DotaTime() - fStageStartTime <= 0.3) then
+				return -- Yield to allow orb registration to finish completing
+			end
+		end
+
 		if hInvoke and hInvoke:IsFullyCastable() and npcBot:GetMana() >= hInvoke:GetManaCost() then
 			npcBot:Action_UseAbility(hInvoke)
 			nInvocationStage = INVOCATION_STAGE_INVOKE_CAST
